@@ -1,0 +1,301 @@
+import "./style.css";
+import { icons } from "./icons";
+import { RichEditor } from "./editor-rich";
+import { SourceEditor } from "./editor-source";
+import { Toolbar } from "./toolbar";
+import { SettingsPanel } from "./settings-panel";
+import { applyAppearance, getSettings, onSettingsChange, resolvedTheme, updateSettings } from "./settings";
+import { fileName, isDesktop, isMac, platform } from "./platform";
+
+// ------------------------------------------------------------------ struttura della pagina
+
+document.documentElement.classList.toggle("mac", isMac);
+document.documentElement.classList.toggle("desktop", isDesktop);
+
+const app = document.querySelector<HTMLElement>("#app")!;
+app.innerHTML = `
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="title" data-tauri-drag-region><span class="name"></span><span class="dirty" title="Modifiche non salvate"></span></div>
+    <button class="icon-btn settings-btn" type="button" aria-label="Impostazioni" title="Impostazioni">${icons.settings}</button>
+  </header>
+  <main class="scroller">
+    <div class="page">
+      <div class="editor rich"></div>
+      <div class="editor source"></div>
+    </div>
+  </main>
+  <footer class="status"><span class="count"></span></footer>
+`;
+
+const $ = <T extends HTMLElement>(s: string) => app.querySelector<T>(s)!;
+const scroller = $(".scroller");
+const nameEl = $(".title .name");
+const countEl = $(".count");
+
+// ------------------------------------------------------------------ stato del documento
+
+const doc = {
+  path: null as string | null,
+  crlf: false,
+  dirty: false,
+};
+
+const toolbar = new Toolbar();
+const callbacks = {
+  onChange: () => markDirty(),
+  onSelection: () => toolbar.update(),
+  onLinkShortcut: () => {
+    toolbar.update();
+    app.dispatchEvent(new CustomEvent("link-shortcut"));
+  },
+};
+const rich = new RichEditor($(".editor.rich"), callbacks);
+const source = new SourceEditor($(".editor.source"), callbacks);
+let mode = getSettings().view;
+
+const active = () => (mode === "rich" ? rich : source);
+const getMarkdown = () => active().getMarkdown();
+
+// Cmd/Ctrl+K: entra direttamente nella modifica del link.
+app.addEventListener("link-shortcut", () => {
+  if (active().selectionRect()) {
+    (document.querySelector(".toolbar [aria-label='Link']") as HTMLButtonElement | null)?.click();
+  }
+});
+
+function setMode(next: "rich" | "source") {
+  if (next !== mode) {
+    const md = getMarkdown();
+    mode = next;
+    active().setMarkdown(md);
+  }
+  toolbar.attach(active(), active().host);
+  app.dataset.mode = mode;
+  toolbar.hide();
+  active().focus();
+}
+
+function markDirty() {
+  if (!doc.dirty) {
+    doc.dirty = true;
+    renderTitle();
+    report();
+  }
+  scheduleCount();
+}
+
+function renderTitle() {
+  const name = fileName(doc.path);
+  nameEl.textContent = name;
+  app.classList.toggle("is-dirty", doc.dirty);
+  document.title = name;
+  platform.desktop?.window().setTitle(`${name}${doc.dirty ? " — modificato" : ""}`);
+}
+
+/** Comunica a Rust il file mostrato e se la finestra è riutilizzabile. */
+function report() {
+  const pristine = !doc.path && !doc.dirty && active().isEmpty();
+  platform.desktop?.reportDocument(doc.path, pristine);
+}
+
+let countTimer = 0;
+function scheduleCount() {
+  clearTimeout(countTimer);
+  countTimer = window.setTimeout(async () => {
+    if (!getSettings().wordCount) return;
+    const s = await platform.stats(getMarkdown());
+    countEl.textContent = s.words
+      ? `${s.words.toLocaleString("it")} ${s.words === 1 ? "parola" : "parole"} · ${s.minutes} min di lettura`
+      : "";
+  }, 250);
+}
+
+// ------------------------------------------------------------------ file
+
+async function load(path: string) {
+  try {
+    const d = await platform.readFile(path);
+    doc.path = d.path;
+    doc.crlf = d.crlf;
+    doc.dirty = false;
+    active().setMarkdown(d.content);
+    renderTitle();
+    report();
+    scheduleCount();
+    scroller.scrollTop = 0;
+    active().focus();
+  } catch (e) {
+    await platform.error(`Impossibile aprire il file.\n\n${e}`);
+  }
+}
+
+async function openFiles() {
+  const paths = await platform.pickFileToOpen();
+  for (const p of paths) {
+    if (platform.desktop) await platform.desktop.openPath(p);
+    else await load(p);
+  }
+}
+
+function suggestedName() {
+  const firstHeading = /^#{1,6}\s+(.+)$/m.exec(getMarkdown())?.[1];
+  const base = (firstHeading ?? "Senza titolo").replace(/[\\/:*?"<>|#]/g, "").trim().slice(0, 60) || "Senza titolo";
+  return `${base}.md`;
+}
+
+async function save(as = false): Promise<boolean> {
+  let path = doc.path;
+  if (!path || as) {
+    path = await platform.pickSavePath(doc.path ?? suggestedName());
+    if (!path) return false;
+  }
+  try {
+    await platform.writeFile(path, getMarkdown(), doc.crlf);
+    doc.path = path;
+    doc.dirty = false;
+    renderTitle();
+    report();
+    return true;
+  } catch (e) {
+    await platform.error(`Impossibile salvare il file.\n\n${e}`);
+    return false;
+  }
+}
+
+async function exportHtml() {
+  const base = fileName(doc.path ?? suggestedName()).replace(/\.[^.]+$/, "");
+  const path = await platform.pickSavePath(`${base}.html`, "html");
+  if (!path) return;
+  try {
+    await platform.exportHtml(path, getMarkdown(), base);
+  } catch (e) {
+    await platform.error(`Esportazione non riuscita.\n\n${e}`);
+  }
+}
+
+/** Prima di chiudere: true se si può procedere. */
+async function confirmClose(): Promise<boolean> {
+  if (!doc.dirty) return true;
+  const choice = await platform.confirmUnsaved(fileName(doc.path));
+  if (choice === "save") return save();
+  return choice === "discard";
+}
+
+function newDoc() {
+  if (platform.desktop) platform.desktop.newWindow();
+  else window.open(location.href, "_blank");
+}
+
+// ------------------------------------------------------------------ comandi (menu e scorciatoie)
+
+const settingsPanel = new SettingsPanel($(".settings-btn"), {
+  newDoc,
+  open: openFiles,
+  save: () => save(),
+  exportHtml,
+});
+
+function command(id: string) {
+  switch (id) {
+    case "new": return newDoc();
+    case "open": return openFiles();
+    case "save": return save();
+    case "save-as": return save(true);
+    case "export-html": return exportHtml();
+    case "close": return platform.desktop?.window().close();
+    case "settings": return settingsPanel.toggle();
+    case "toggle-mode": return updateSettings({ view: mode === "rich" ? "source" : "rich" });
+  }
+}
+
+// Su macOS le scorciatoie arrivano dal menu nativo; altrove (e nel browser) le gestiamo qui.
+document.addEventListener("keydown", (e) => {
+  const modKey = isMac ? e.metaKey : e.ctrlKey;
+  if (!modKey || e.altKey) return;
+  if (isDesktop && isMac) return;
+  const k = e.key.toLowerCase();
+  if (k === "/") {
+    e.preventDefault();
+    return command("toggle-mode");
+  }
+  const map: Record<string, string> = { n: "new", o: "open", s: e.shiftKey ? "save-as" : "save", w: "close", ",": "settings" };
+  if (map[k] && (k === "s" || !e.shiftKey)) {
+    e.preventDefault();
+    command(map[k]);
+  }
+});
+
+// ------------------------------------------------------------------ impostazioni
+
+function applySettings() {
+  const s = getSettings();
+  applyAppearance(s);
+  rich.setSpellcheck(s.spellcheck);
+  source.setSpellcheck(s.spellcheck);
+  if (!s.wordCount) countEl.textContent = "";
+  else scheduleCount();
+}
+
+onSettingsChange((s, changed) => {
+  applySettings();
+  if (changed.view) setMode(s.view);
+  if (changed.theme) platform.desktop?.window().setTheme(s.theme === "system" ? null : resolvedTheme(s));
+  if (changed.fullscreen !== undefined) platform.desktop?.window().setFullscreen(s.fullscreen);
+});
+
+// ------------------------------------------------------------------ avvio
+
+async function start() {
+  applySettings();
+  setMode(mode);
+  renderTitle();
+
+  const d = platform.desktop;
+  if (!d) {
+    report();
+    return;
+  }
+
+  const win = d.window();
+  const s = getSettings();
+  if (s.theme !== "system") win.setTheme(resolvedTheme(s));
+
+  await d.onMenu(command);
+  await d.onPendingFile(async () => {
+    const p = await d.takePendingFile();
+    if (p) await load(p);
+  });
+
+  // Trascinare file .md sulla finestra li apre.
+  const { getCurrentWebview } = await import("@tauri-apps/api/webview");
+  await getCurrentWebview().onDragDropEvent((e) => {
+    if (e.payload.type === "drop") {
+      for (const p of e.payload.paths) if (/\.(md|markdown|mdown|mkd|txt)$/i.test(p)) d.openPath(p);
+    }
+  });
+
+  await win.onCloseRequested(async (e) => {
+    if (!(await confirmClose())) e.preventDefault();
+  });
+
+  const pending = await d.takePendingFile();
+  if (pending) await load(pending);
+  else report();
+
+  await win.show();
+  await win.setFocus();
+  if (s.fullscreen) await win.setFullscreen(true);
+  active().focus();
+}
+
+start();
+
+// Nel browser: avvisa prima di chiudere la scheda con modifiche non salvate.
+window.addEventListener("beforeunload", (e) => {
+  if (!isDesktop && doc.dirty) e.preventDefault();
+});
+
+// Solo in sviluppo: aggancio per i test manuali dalla console.
+if (import.meta.env.DEV) {
+  Object.assign(window, { __md: { rich, source, getMarkdown, setMarkdown: (md: string) => active().setMarkdown(md) } });
+}

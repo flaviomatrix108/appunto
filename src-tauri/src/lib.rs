@@ -1,0 +1,416 @@
+//! App desktop: collega il motore `md-core` all'interfaccia web.
+//!
+//! Ogni documento vive in una propria finestra. Una finestra "vergine"
+//! (vuota, senza titolo, mai modificata) viene riutilizzata quando si apre
+//! un file; altrimenti si apre una nuova finestra.
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Mutex;
+
+use serde::Serialize;
+use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{
+    AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
+
+#[derive(Default)]
+struct WindowState {
+    /// Finestre vuote e non modificate, riutilizzabili per aprire un file.
+    pristine: Mutex<HashSet<String>>,
+    /// File in attesa di essere caricati da una finestra (label -> percorso).
+    pending: Mutex<HashMap<String, String>>,
+    /// File attualmente aperto in ogni finestra (label -> percorso).
+    documents: Mutex<HashMap<String, String>>,
+}
+
+static WINDOW_COUNTER: AtomicU32 = AtomicU32::new(0);
+
+#[derive(Serialize)]
+struct LoadedDocument {
+    path: String,
+    content: String,
+    crlf: bool,
+}
+
+fn err_to_string(e: md_core::Error) -> String {
+    e.to_string()
+}
+
+// ---------------------------------------------------------------- comandi
+
+#[tauri::command]
+fn read_file(path: String) -> Result<LoadedDocument, String> {
+    let doc = md_core::read_document(&path).map_err(err_to_string)?;
+    Ok(LoadedDocument {
+        path,
+        content: doc.content,
+        crlf: doc.crlf,
+    })
+}
+
+#[tauri::command]
+fn write_file(path: String, content: String, crlf: bool) -> Result<(), String> {
+    md_core::write_document(&path, &content, crlf).map_err(err_to_string)
+}
+
+#[tauri::command]
+fn export_html(path: String, markdown: String, title: String) -> Result<(), String> {
+    let page = md_core::to_html_page(&markdown, &title);
+    md_core::write_document(&path, &page, false).map_err(err_to_string)
+}
+
+#[tauri::command]
+fn document_stats(markdown: String) -> (usize, usize, usize) {
+    let s = md_core::stats(&markdown);
+    (s.words, s.characters, s.reading_minutes)
+}
+
+/// Apre un file: nella finestra vergine se c'è, altrimenti in una nuova.
+#[tauri::command]
+fn open_path(app: AppHandle, path: String) -> Result<(), String> {
+    open_in_window(&app, path).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn new_window(app: AppHandle) -> Result<(), String> {
+    create_window(&app, None)
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// La finestra comunica quale file mostra e se è vergine (riutilizzabile).
+#[tauri::command]
+fn report_document(
+    window: WebviewWindow,
+    state: tauri::State<WindowState>,
+    path: Option<String>,
+    pristine: bool,
+) {
+    let label = window.label().to_string();
+    {
+        let mut set = state.pristine.lock().unwrap();
+        if pristine {
+            set.insert(label.clone());
+        } else {
+            set.remove(&label);
+        }
+    }
+    let mut docs = state.documents.lock().unwrap();
+    match path {
+        Some(p) => docs.insert(label, p),
+        None => docs.remove(&label),
+    };
+}
+
+/// La finestra ritira il file che deve caricare (se ce n'è uno).
+#[tauri::command]
+fn take_pending_file(window: WebviewWindow, state: tauri::State<WindowState>) -> Option<String> {
+    state.pending.lock().unwrap().remove(window.label())
+}
+
+// ---------------------------------------------------------------- finestre
+
+fn create_window(app: &AppHandle, file: Option<String>) -> tauri::Result<WebviewWindow> {
+    let n = WINDOW_COUNTER.fetch_add(1, Ordering::SeqCst);
+    let label = format!("doc-{n}");
+    let state = app.state::<WindowState>();
+    match &file {
+        Some(path) => {
+            state
+                .pending
+                .lock()
+                .unwrap()
+                .insert(label.clone(), path.clone());
+        }
+        None => {
+            state.pristine.lock().unwrap().insert(label.clone());
+        }
+    }
+
+    let title = file
+        .as_deref()
+        .and_then(|p| {
+            PathBuf::from(p)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+        })
+        .unwrap_or_else(|| "Senza titolo".into());
+
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
+        .title(title)
+        .inner_size(1200.0, 820.0)
+        .min_inner_size(520.0, 360.0)
+        .maximized(true)
+        .visible(false); // la mostra il frontend quando è pronto: niente lampi bianchi
+
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .title_bar_style(tauri::TitleBarStyle::Overlay)
+        .hidden_title(true);
+
+    let window = builder.build()?;
+    window.on_window_event({
+        let app = app.clone();
+        let label = label.clone();
+        move |event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                let state = app.state::<WindowState>();
+                state.pristine.lock().unwrap().remove(&label);
+                state.pending.lock().unwrap().remove(&label);
+                state.documents.lock().unwrap().remove(&label);
+            }
+        }
+    });
+    Ok(window)
+}
+
+fn open_in_window(app: &AppHandle, path: String) -> tauri::Result<()> {
+    let state = app.state::<WindowState>();
+
+    // Se il file è già aperto (o sta per esserlo) in una finestra, portala in primo piano.
+    let already = {
+        let docs = state.documents.lock().unwrap();
+        let pending = state.pending.lock().unwrap();
+        docs.iter()
+            .chain(pending.iter())
+            .find(|(_, p)| **p == path)
+            .map(|(l, _)| l.clone())
+    };
+    if let Some(w) = already.and_then(|l| app.get_webview_window(&l)) {
+        return w.set_focus();
+    }
+
+    let reusable = {
+        let mut set = state.pristine.lock().unwrap();
+        let label = set.iter().next().cloned();
+        if let Some(l) = &label {
+            set.remove(l);
+        }
+        label
+    };
+
+    match reusable.and_then(|l| app.get_webview_window(&l)) {
+        Some(w) => {
+            state
+                .pending
+                .lock()
+                .unwrap()
+                .insert(w.label().to_string(), path);
+            w.emit_to(w.label(), "pending-file", ())?;
+            w.set_focus()
+        }
+        None => create_window(app, Some(path)).map(|_| ()),
+    }
+}
+
+fn open_paths_from_args(
+    app: &AppHandle,
+    args: impl IntoIterator<Item = String>,
+    cwd: Option<PathBuf>,
+) -> usize {
+    let mut opened = 0;
+    for arg in args.into_iter().skip(1) {
+        if arg.starts_with('-') {
+            continue;
+        }
+        let mut p = PathBuf::from(&arg);
+        if p.is_relative() {
+            if let Some(c) = &cwd {
+                p = c.join(p);
+            }
+        }
+        if p.is_file() {
+            let _ = open_in_window(app, p.to_string_lossy().into_owned());
+            opened += 1;
+        }
+    }
+    opened
+}
+
+fn focused_window(app: &AppHandle) -> Option<WebviewWindow> {
+    let windows = app.webview_windows();
+    windows
+        .values()
+        .find(|w| w.is_focused().unwrap_or(false))
+        .or_else(|| windows.values().next())
+        .cloned()
+}
+
+// ---------------------------------------------------------------- menu
+
+fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let item =
+        |id: &str, text: &str, accel: Option<&str>| MenuItem::with_id(app, id, text, true, accel);
+
+    let file = Submenu::with_items(
+        app,
+        "File",
+        true,
+        &[
+            &item("new", "Nuovo", Some("CmdOrCtrl+N"))?,
+            &item("open", "Apri…", Some("CmdOrCtrl+O"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &item("save", "Salva", Some("CmdOrCtrl+S"))?,
+            &item("save-as", "Salva con nome…", Some("CmdOrCtrl+Shift+S"))?,
+            &item("export-html", "Esporta come HTML…", None)?,
+            &PredefinedMenuItem::separator(app)?,
+            &item("close", "Chiudi finestra", Some("CmdOrCtrl+W"))?,
+        ],
+    )?;
+
+    let edit = Submenu::with_items(
+        app,
+        "Modifica",
+        true,
+        &[
+            &PredefinedMenuItem::undo(app, Some("Annulla"))?,
+            &PredefinedMenuItem::redo(app, Some("Ripeti"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::cut(app, Some("Taglia"))?,
+            &PredefinedMenuItem::copy(app, Some("Copia"))?,
+            &PredefinedMenuItem::paste(app, Some("Incolla"))?,
+            &PredefinedMenuItem::select_all(app, Some("Seleziona tutto"))?,
+        ],
+    )?;
+
+    let view = Submenu::with_items(
+        app,
+        "Vista",
+        true,
+        &[
+            &item("toggle-mode", "Alterna testo / codice", Some("CmdOrCtrl+/"))?,
+            &item("settings", "Impostazioni…", Some("CmdOrCtrl+,"))?,
+            &PredefinedMenuItem::separator(app)?,
+            &PredefinedMenuItem::fullscreen(app, Some("Schermo intero"))?,
+        ],
+    )?;
+
+    let window = Submenu::with_items(
+        app,
+        "Finestra",
+        true,
+        &[
+            &PredefinedMenuItem::minimize(app, Some("Riduci"))?,
+            &PredefinedMenuItem::maximize(app, Some("Ingrandisci"))?,
+        ],
+    )?;
+
+    #[cfg(target_os = "macos")]
+    {
+        let app_menu = Submenu::with_items(
+            app,
+            "MD Software",
+            true,
+            &[
+                &PredefinedMenuItem::about(
+                    app,
+                    Some("Informazioni su MD Software"),
+                    Some(AboutMetadata::default()),
+                )?,
+                &PredefinedMenuItem::separator(app)?,
+                &item("settings-app", "Impostazioni…", None)?,
+                &PredefinedMenuItem::separator(app)?,
+                &PredefinedMenuItem::hide(app, Some("Nascondi MD Software"))?,
+                &PredefinedMenuItem::hide_others(app, Some("Nascondi altre"))?,
+                &PredefinedMenuItem::separator(app)?,
+                &PredefinedMenuItem::quit(app, Some("Esci da MD Software"))?,
+            ],
+        )?;
+        Menu::with_items(app, &[&app_menu, &file, &edit, &view, &window])
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = AboutMetadata::default;
+        Menu::with_items(app, &[&file, &edit, &view, &window])
+    }
+}
+
+// ---------------------------------------------------------------- avvio
+
+pub fn run() {
+    let builder = tauri::Builder::default();
+
+    #[cfg(any(windows, target_os = "linux"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+        // Un'altra istanza è stata avviata (es. doppio clic su un .md): apri qui.
+        if open_paths_from_args(app, argv, Some(PathBuf::from(cwd))) == 0 {
+            let _ = create_window(app, None);
+        }
+    }));
+
+    builder
+        .plugin(tauri_plugin_dialog::init())
+        .manage(WindowState::default())
+        .invoke_handler(tauri::generate_handler![
+            read_file,
+            write_file,
+            export_html,
+            document_stats,
+            open_path,
+            new_window,
+            report_document,
+            take_pending_file
+        ])
+        // Su macOS la barra dei menu è fuori dalla finestra; su Windows/Linux
+        // la omettiamo per una finestra pulita (le scorciatoie sono gestite dall'interfaccia).
+        .menu(|app| {
+            if cfg!(target_os = "macos") {
+                build_menu(app)
+            } else {
+                Menu::new(app)
+            }
+        })
+        .on_menu_event(|app, event| {
+            let id = event.id().as_ref();
+            match id {
+                "new" => {
+                    let _ = create_window(app, None);
+                }
+                _ => {
+                    let id = if id == "settings-app" { "settings" } else { id };
+                    if let Some(w) = focused_window(app) {
+                        let _ = w.emit_to(w.label(), "menu", id);
+                    } else if id == "open" {
+                        // Nessuna finestra aperta (macOS): creane una e lascia che apra il dialogo.
+                        if let Ok(w) = create_window(app, None) {
+                            let _ = w.emit_to(w.label(), "menu", id);
+                        }
+                    }
+                }
+            }
+        })
+        .setup(|app| {
+            let handle = app.handle().clone();
+            let cwd = std::env::current_dir().ok();
+            if open_paths_from_args(&handle, std::env::args(), cwd) == 0 {
+                create_window(&handle, None)?;
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("errore durante l'avvio dell'app")
+        .run(|app, event| match event {
+            // macOS: file aperti dal Finder ("Apri con…", doppio clic).
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                for url in urls {
+                    if let Ok(path) = url.to_file_path() {
+                        let _ = open_in_window(app, path.to_string_lossy().into_owned());
+                    }
+                }
+            }
+            // macOS: clic sull'icona nel Dock senza finestre aperte.
+            #[cfg(target_os = "macos")]
+            RunEvent::Reopen {
+                has_visible_windows: false,
+                ..
+            } => {
+                let _ = create_window(app, None);
+            }
+            _ => {
+                let _ = app;
+            }
+        });
+}
