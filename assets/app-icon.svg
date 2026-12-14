@@ -1,16 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#e9e9ee"/>
-    </linearGradient>
-    <linearGradient id="acc" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8fb6f5"/>
-      <stop offset="1" stop-color="#4a86e8"/>
-    </linearGradient>
-  </defs>
-  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#bg)"/>
-  <rect x="100.5" y="100.5" width="823" height="823" rx="189.5" fill="none" stroke="#000" stroke-opacity=".08"/>
-  <path d="M290 670V354l130 160 130-160v316" fill="none" stroke="#4E5969" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M700 354v300m-86-86 86 86 86-86" fill="none" stroke="url(#acc)" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Appunto: una "A" con il punto, bilanciata nel riquadro dell'app. -->
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="#1F4F4A"/>
+  <g transform="translate(270 315) scale(0.92)">
+    <path fill="#FFF6E4" fill-rule="evenodd"
+      d="M0 420 L135 0 L265 0 L400 420 L300 420 L266.25 315 L133.75 315 L100 420 Z
+         M159.46 235 L200 109.6 L240.54 235 Z"/>
+    <circle cx="480" cy="362" r="58" fill="#FFC9B5"/>
+  </g>
 </svg>

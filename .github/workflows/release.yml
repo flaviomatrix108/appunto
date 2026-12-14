@@ -51,7 +51,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: ${{ github.ref_name }}
-          releaseName: "MD Software ${{ github.ref_name }}"
+          releaseName: "Appunto ${{ github.ref_name }}"
           releaseBody: "Scarica il file adatto al tuo sistema qui sotto."
           releaseDraft: true
           prerelease: false

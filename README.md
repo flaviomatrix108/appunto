@@ -1,4 +1,4 @@
-# MD Software
+# Appunto
 
 Editor Markdown minimale per macOS, Windows e Linux, pensato per arrivare anche nel browser.
 

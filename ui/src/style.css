@@ -10,25 +10,25 @@
   --page-width: 720px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
 
-  --bg: #fbfbfc;
-  --text: #3a3d44;
-  --text-strong: #1e2026;
-  --muted: #a3a7b0;
-  --muted-strong: #6b707b;
-  --icon: #4e5969;
-  --accent: #3b7ddd;
-  --selection: rgba(74, 134, 232, 0.16);
-  --selection-text: #2f6fd0;
-  --rule: rgba(20, 22, 28, 0.08);
-  --code-bg: #f1f2f4;
-  --code-text: #b4475a;
+  --bg: #fffaf1;
+  --text: #33433f;
+  --text-strong: #1f4f4a;
+  --muted: #a9b3ad;
+  --muted-strong: #6c7c77;
+  --icon: #1f4f4a;
+  --accent: #2c6a62;
+  --selection: rgba(255, 201, 181, 0.55);
+  --selection-text: #1f4f4a;
+  --rule: rgba(31, 79, 74, 0.1);
+  --code-bg: #f4ecdc;
+  --code-text: #b5573a;
 
-  --bar-bg: #f2f2f5;
+  --bar-bg: #f5eedf;
   --bar-border: rgba(255, 255, 255, 0.9);
-  --bar-shadow: 0 1px 2px rgba(16, 18, 24, 0.06), 0 12px 32px -6px rgba(16, 18, 24, 0.16);
+  --bar-shadow: 0 1px 2px rgba(31, 79, 74, 0.06), 0 12px 32px -6px rgba(31, 79, 74, 0.18);
   --chip-bg: #ffffff;
-  --chip-shadow: 0 1px 2px rgba(16, 18, 24, 0.08), 0 2px 6px rgba(16, 18, 24, 0.06);
-  --hover: rgba(20, 22, 28, 0.05);
+  --chip-shadow: 0 1px 2px rgba(31, 79, 74, 0.1), 0 2px 6px rgba(31, 79, 74, 0.06);
+  --hover: rgba(31, 79, 74, 0.06);
   --surface: #ffffff;
   --tooltip-bg: #ffffff;
 
@@ -36,27 +36,27 @@
 }
 
 :root[data-theme="dark"] {
-  --bg: #18191c;
-  --text: #c9ccd2;
-  --text-strong: #eef0f3;
-  --muted: #62666f;
-  --muted-strong: #8f949e;
-  --icon: #b8bdc7;
-  --accent: #6ea2f0;
-  --selection: rgba(110, 162, 240, 0.22);
-  --selection-text: #9cc0f7;
-  --rule: rgba(255, 255, 255, 0.08);
-  --code-bg: #24262b;
-  --code-text: #f08ba0;
+  --bg: #0d1d1b;
+  --text: #d2e0d9;
+  --text-strong: #fff6e4;
+  --muted: #566e68;
+  --muted-strong: #8aa39b;
+  --icon: #b9e5c8;
+  --accent: #b9e5c8;
+  --selection: rgba(255, 201, 181, 0.24);
+  --selection-text: #fff6e4;
+  --rule: rgba(185, 229, 200, 0.1);
+  --code-bg: #152a27;
+  --code-text: #ffc9b5;
 
-  --bar-bg: #26272c;
-  --bar-border: rgba(255, 255, 255, 0.06);
-  --bar-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 36px -6px rgba(0, 0, 0, 0.55);
-  --chip-bg: #383a41;
+  --bar-bg: #16302c;
+  --bar-border: rgba(185, 229, 200, 0.08);
+  --bar-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 14px 36px -6px rgba(0, 0, 0, 0.6);
+  --chip-bg: #24443f;
   --chip-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --hover: rgba(255, 255, 255, 0.06);
-  --surface: #222328;
-  --tooltip-bg: #303238;
+  --hover: rgba(185, 229, 200, 0.07);
+  --surface: #132623;
+  --tooltip-bg: #1f3b36;
 
   color-scheme: dark;
 }
@@ -251,7 +251,7 @@ svg { width: 18px; height: 18px; flex: none; display: block; }
 .doc input[type="checkbox"]::after {
   content: "";
   width: 9px; height: 5px;
-  border: solid #fff; border-width: 0 0 2px 2px;
+  border: solid var(--bg); border-width: 0 0 2px 2px;
   transform: translateY(-1px) rotate(-45deg) scale(0);
   transition: transform 0.15s var(--ease);
 }

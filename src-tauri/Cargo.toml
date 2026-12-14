@@ -1,12 +1,12 @@
 [package]
-name = "md-software"
+name = "appunto"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 description = "Editor Markdown minimale"
 
 [lib]
-name = "md_software_lib"
+name = "appunto_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

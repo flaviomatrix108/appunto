@@ -22,9 +22,9 @@ const highlight = HighlightStyle.define([
   { tag: t.monospace, fontFamily: "var(--font-mono)", color: "var(--code-text)" },
   { tag: [t.processingInstruction, t.meta, t.contentSeparator], color: "var(--muted)" },
   { tag: t.quote, color: "var(--muted-strong)", fontStyle: "italic" },
-  { tag: [t.keyword, t.operator], color: "#c678dd" },
-  { tag: [t.string, t.special(t.string)], color: "#4a9f6e" },
-  { tag: [t.number, t.bool, t.atom], color: "#d19a66" },
+  { tag: [t.keyword, t.operator], color: "var(--accent)" },
+  { tag: [t.string, t.special(t.string)], color: "var(--code-text)" },
+  { tag: [t.number, t.bool, t.atom], color: "var(--code-text)" },
   { tag: t.comment, color: "var(--muted)", fontStyle: "italic" },
   { tag: [t.function(t.variableName), t.typeName, t.className], color: "var(--accent)" },
 ]);

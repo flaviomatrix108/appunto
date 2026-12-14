@@ -135,13 +135,13 @@ pub fn to_html_page(markdown: &str, title: &str) -> String {
     )
 }
 
-const EXPORT_CSS: &str = "body{margin:0;background:#fff;color:#1f2328;font:17px/1.7 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif}\
+const EXPORT_CSS: &str = "body{margin:0;background:#fffaf1;color:#33433f;font:17px/1.7 -apple-system,BlinkMacSystemFont,'Segoe UI',Inter,sans-serif}\
 main{max-width:720px;margin:64px auto;padding:0 24px}h1,h2,h3{line-height:1.25}\
-code{font-family:ui-monospace,Menlo,monospace;background:#f2f2f4;padding:.15em .35em;border-radius:4px}\
-pre{background:#f6f6f8;padding:16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}\
-blockquote{margin:0;padding-left:16px;border-left:3px solid #ddd;color:#666}\
+code{font-family:ui-monospace,Menlo,monospace;background:#f4ecdc;padding:.15em .35em;border-radius:4px}\
+pre{background:#f7f0e2;padding:16px;border-radius:10px;overflow:auto}pre code{background:none;padding:0}\
+blockquote{margin:0;padding-left:16px;border-left:3px solid #b9e5c8;color:#666}\
 table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px 12px}img{max-width:100%}\
-a{color:#3b7ddd}hr{border:0;border-top:1px solid #e5e5e5}";
+a{color:#2c6a62}h1,h2,h3{color:#1f4f4a}hr{border:0;border-top:1px solid #e5e5e5}";
 
 fn html_escape(s: &str) -> String {
     s.replace('&', "&amp;")

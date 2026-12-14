@@ -301,21 +301,21 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     {
         let app_menu = Submenu::with_items(
             app,
-            "MD Software",
+            "Appunto",
             true,
             &[
                 &PredefinedMenuItem::about(
                     app,
-                    Some("Informazioni su MD Software"),
+                    Some("Informazioni su Appunto"),
                     Some(AboutMetadata::default()),
                 )?,
                 &PredefinedMenuItem::separator(app)?,
                 &item("settings-app", "Impostazioni…", None)?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::hide(app, Some("Nascondi MD Software"))?,
+                &PredefinedMenuItem::hide(app, Some("Nascondi Appunto"))?,
                 &PredefinedMenuItem::hide_others(app, Some("Nascondi altre"))?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, Some("Esci da MD Software"))?,
+                &PredefinedMenuItem::quit(app, Some("Esci da Appunto"))?,
             ],
         )?;
         Menu::with_items(app, &[&app_menu, &file, &edit, &view, &window])

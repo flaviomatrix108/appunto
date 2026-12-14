@@ -17,7 +17,7 @@ export interface Settings {
   spellcheck: boolean;
 }
 
-const KEY = "md-software.settings";
+const KEY = "appunto.settings";
 
 export const defaults: Settings = {
   theme: "system",
