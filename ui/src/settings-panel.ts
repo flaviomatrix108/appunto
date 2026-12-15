@@ -2,29 +2,19 @@
 
 import { icons, type IconName } from "./icons";
 import { getSettings, onSettingsChange, updateSettings, type Settings } from "./settings";
-import { isMac } from "./platform";
 
 type Option<V> = { value: V; label: string; icon?: IconName };
-
-export interface PanelActions {
-  newDoc(): void;
-  open(): void;
-  save(): void;
-  exportHtml(): void;
-}
-
-const mod = isMac ? "⌘" : "Ctrl+";
 
 export class SettingsPanel {
   private panel = document.createElement("div");
   private open = false;
   private refreshers: (() => void)[] = [];
 
-  constructor(private button: HTMLElement, actions: PanelActions) {
+  constructor(private button: HTMLElement) {
     this.panel.className = "settings";
     this.panel.setAttribute("role", "dialog");
     this.panel.setAttribute("aria-label", "Impostazioni");
-    this.build(actions);
+    this.build();
     document.body.append(this.panel);
 
     button.addEventListener("click", () => this.toggle());
@@ -60,7 +50,7 @@ export class SettingsPanel {
 
   // ---------------------------------------------------------------- costruzione
 
-  private build(actions: PanelActions) {
+  private build() {
     const p = this.panel;
     p.innerHTML = `<div class="settings-head"><span>Impostazioni</span></div>`;
 
@@ -89,27 +79,7 @@ export class SettingsPanel {
       this.toggleRow("Conteggio parole", "wordCount"),
       this.toggleRow("Controllo ortografico", "spellcheck"),
       this.toggleRow("Apri a schermo intero", "fullscreen"),
-      this.divider(),
     );
-
-    const files = document.createElement("div");
-    files.className = "settings-actions";
-    const action = (icon: IconName, label: string, keys: string, fn: () => void) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "settings-action";
-      b.innerHTML = `${icons[icon]}<span>${label}</span><kbd>${keys}</kbd>`;
-      b.addEventListener("click", () => {
-        this.close();
-        fn();
-      });
-      files.append(b);
-    };
-    action("newFile", "Nuovo documento", `${mod}N`, actions.newDoc);
-    action("folder", "Apri…", `${mod}O`, actions.open);
-    action("save", "Salva", `${mod}S`, actions.save);
-    action("export", "Esporta come HTML…", "", actions.exportHtml);
-    p.append(files);
   }
 
   private row(label: string) {

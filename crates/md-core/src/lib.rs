@@ -62,15 +62,20 @@ pub fn read_document(path: impl AsRef<Path>) -> Result<Document> {
 /// cartella, poi lo rinomina. Se qualcosa va storto a metà, il file originale
 /// resta intatto.
 pub fn write_document(path: impl AsRef<Path>, content: &str, crlf: bool) -> Result<()> {
-    let path = path.as_ref();
-    let err = |source| Error::Write {
-        path: path.to_path_buf(),
-        source,
-    };
     let data = if crlf {
         content.replace("\r\n", "\n").replace('\n', "\r\n")
     } else {
         content.to_string()
+    };
+    write_bytes(path, data.as_bytes())
+}
+
+/// Come `write_document`, per dati qualsiasi (es. un PDF): scrittura atomica.
+pub fn write_bytes(path: impl AsRef<Path>, data: &[u8]) -> Result<()> {
+    let path = path.as_ref();
+    let err = |source| Error::Write {
+        path: path.to_path_buf(),
+        source,
     };
 
     let dir = path
@@ -85,7 +90,7 @@ pub fn write_document(path: impl AsRef<Path>, content: &str, crlf: bool) -> Resu
 
     let result = (|| {
         let mut f = fs::File::create(&tmp)?;
-        f.write_all(data.as_bytes())?;
+        f.write_all(data)?;
         f.sync_all()?;
         // Mantiene i permessi del file originale, se esiste.
         if let Ok(meta) = fs::metadata(path) {
@@ -126,12 +131,18 @@ pub fn to_html(markdown: &str) -> String {
 
 /// Produce una pagina HTML completa e autonoma, pronta da salvare o stampare.
 pub fn to_html_page(markdown: &str, title: &str) -> String {
+    to_html_page_with_css(markdown, title, EXPORT_CSS)
+}
+
+/// Come `to_html_page`, con un foglio di stile scelto da chi chiama.
+pub fn to_html_page_with_css(markdown: &str, title: &str, css: &str) -> String {
     let body = to_html(markdown);
+    let css = css.replace("</", "<\\/"); // non può chiudere il tag <style>
     let title = html_escape(title);
     format!(
         "<!DOCTYPE html>\n<html lang=\"it\">\n<head>\n<meta charset=\"utf-8\">\n\
 <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n\
-<style>{EXPORT_CSS}</style>\n</head>\n<body>\n<main>\n{body}</main>\n</body>\n</html>\n"
+<style>{css}</style>\n</head>\n<body>\n<main>\n{body}</main>\n</body>\n</html>\n"
     )
 }
 
@@ -224,6 +235,8 @@ mod tests {
         assert!(html.contains("<table>"));
         let page = to_html_page("# Ciao", "A <b>");
         assert!(page.contains("<title>A &lt;b&gt;</title>"));
+        let page = to_html_page_with_css("ciao", "t", "body{color:red}");
+        assert!(page.contains("<style>body{color:red}</style>"));
     }
 
     #[test]

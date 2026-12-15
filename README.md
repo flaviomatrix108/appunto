@@ -6,7 +6,8 @@ Editor Markdown minimale per macOS, Windows e Linux, pensato per arrivare anche 
 - **Barra di formattazione** che compare quando selezioni del testo: stile del paragrafo, grassetto, corsivo, barrato, codice, link, elenchi, checkbox e altro nel menu `…`.
 - **Una finestra per ogni file.** Una finestra vuota viene riutilizzata; se il file è già aperto, viene portato in primo piano.
 - **Impostazioni** (ingranaggio in alto a destra): tema chiaro, scuro o di sistema, carattere, dimensione, larghezza della colonna, conteggio parole, controllo ortografico, schermo intero.
-- Salvataggio sicuro (scrittura atomica), conserva i fine riga Windows, esporta in HTML.
+- **Esporta in PDF o HTML** (`⇧⌘E`) con formato pagina (A4, A5, A3, Lettera o pagina unica), carattere, dimensione del testo e margini, e un'anteprima della pagina.
+- Salvataggio sicuro (scrittura atomica), conserva i fine riga Windows.
 
 ## Struttura
 
@@ -67,6 +68,7 @@ Gli installabili compaiono come bozza in **Releases** sul repository.
 | --- | --- | --- |
 | Nuovo, apri, salva | `⌘N` `⌘O` `⌘S` | `Ctrl+N` `Ctrl+O` `Ctrl+S` |
 | Salva con nome | `⇧⌘S` | `Ctrl+Shift+S` |
+| Esporta | `⇧⌘E` | `Ctrl+Shift+E` |
 | Testo ↔ codice | `⌘/` | `Ctrl+/` |
 | Impostazioni | `⌘,` | `Ctrl+,` |
 | Grassetto, corsivo, link | `⌘B` `⌘I` `⌘K` | `Ctrl+B` `Ctrl+I` `Ctrl+K` |

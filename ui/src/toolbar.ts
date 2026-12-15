@@ -4,6 +4,7 @@
 
 import { icons, type IconName } from "./icons";
 import { isMac } from "./platform";
+import { isAnchoredMenuOpen } from "./menu";
 
 export type Cmd =
   | "bold" | "italic" | "underline" | "strike" | "code" | "link"
@@ -34,10 +35,10 @@ interface Item {
 }
 
 const BLOCKS: Item[] = [
-  { cmd: "paragraph", icon: "paragraph", label: "Testo", keys: `${mod}${alt}0` },
   { cmd: "h1", icon: "h1", label: "Titolo 1", keys: `${mod}${alt}1` },
   { cmd: "h2", icon: "h2", label: "Titolo 2", keys: `${mod}${alt}2` },
   { cmd: "h3", icon: "h3", label: "Titolo 3", keys: `${mod}${alt}3` },
+  { cmd: "paragraph", icon: "paragraph", label: "Testo", keys: `${mod}${alt}0` },
 ];
 
 const INLINE: Item[] = [
@@ -86,6 +87,7 @@ export class Toolbar {
   private dragging = false;
   private linkMode: "link" | "image" | null = null;
   private visible = false;
+  private pinned: DOMRect | null = null;
 
   constructor() {
     this.root.setAttribute("role", "toolbar");
@@ -130,14 +132,18 @@ export class Toolbar {
       this.hide();
     });
     host.addEventListener("scroll", () => this.update(), { passive: true });
+    host.addEventListener("keydown", () => {
+      if (this.pinned) this.hide();
+    });
   }
 
   /** Va chiamata a ogni cambio di selezione o di contenuto. */
   update() {
     const t = this.target;
     if (!t || this.dragging) return;
+    if (isAnchoredMenuOpen()) return this.hide(); // il menu File ha la precedenza
     const focusInside = this.root.contains(document.activeElement) || (this.menu?.contains(document.activeElement) ?? false);
-    const rect = t.selectionRect();
+    const rect = t.selectionRect() ?? (t.hasFocus() ? this.pinned : null);
     if (!rect || (!t.hasFocus() && !focusInside)) {
       if (!focusInside) this.hide();
       return;
@@ -146,7 +152,19 @@ export class Toolbar {
     this.show(rect);
   }
 
+  rect(): DOMRect | null {
+    return this.visible ? this.root.getBoundingClientRect() : null;
+  }
+
+  /** Mostra la barra anche senza selezione (tasto destro su uno spazio vuoto). */
+  pin(rect: DOMRect) {
+    this.pinned = rect;
+    this.refreshState();
+    this.show(rect);
+  }
+
   hide() {
+    this.pinned = null;
     if (!this.visible) return;
     this.visible = false;
     this.root.classList.remove("visible");
@@ -223,7 +241,8 @@ export class Toolbar {
   private refreshState() {
     const t = this.target!;
     for (const [cmd, b] of this.buttons) b.classList.toggle("active", t.isActive(cmd));
-    const block = BLOCKS.find((b) => b.cmd !== "paragraph" && t.isActive(b.cmd)) ?? BLOCKS[0];
+    // "Testo" è l'impostazione predefinita, anche se nell'elenco viene dopo i titoli.
+    const block = BLOCKS.find((b) => b.cmd !== "paragraph" && t.isActive(b.cmd)) ?? BLOCKS.find((b) => b.cmd === "paragraph")!;
     this.blockLabel.textContent = block.label;
   }
 

@@ -56,9 +56,52 @@ fn write_file(path: String, content: String, crlf: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn export_html(path: String, markdown: String, title: String) -> Result<(), String> {
-    let page = md_core::to_html_page(&markdown, &title);
+fn export_html(path: String, markdown: String, title: String, css: Option<String>) -> Result<(), String> {
+    let page = match css {
+        Some(css) => md_core::to_html_page_with_css(&markdown, &title, &css),
+        None => md_core::to_html_page(&markdown, &title),
+    };
     md_core::write_document(&path, &page, false).map_err(err_to_string)
+}
+
+/// HTML del documento (senza pagina intorno): serve all'anteprima di esportazione.
+#[tauri::command]
+fn render_html(markdown: String) -> String {
+    md_core::to_html(&markdown)
+}
+
+/// Scrive un file binario (es. il PDF). I dati arrivano grezzi nel corpo della
+/// richiesta, il percorso nell'intestazione `x-path` (codificato come URL).
+#[tauri::command]
+fn write_binary(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let path = request
+        .headers()
+        .get("x-path")
+        .and_then(|v| v.to_str().ok())
+        .map(percent_decode)
+        .ok_or("Percorso mancante")?;
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("Dati non validi".into());
+    };
+    md_core::write_bytes(&path, data).map_err(err_to_string)
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 #[tauri::command]
@@ -254,7 +297,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &PredefinedMenuItem::separator(app)?,
             &item("save", "Salva", Some("CmdOrCtrl+S"))?,
             &item("save-as", "Salva con nome…", Some("CmdOrCtrl+Shift+S"))?,
-            &item("export-html", "Esporta come HTML…", None)?,
+            &item("export", "Esporta…", Some("CmdOrCtrl+Shift+E"))?,
             &PredefinedMenuItem::separator(app)?,
             &item("close", "Chiudi finestra", Some("CmdOrCtrl+W"))?,
         ],
@@ -342,11 +385,14 @@ pub fn run() {
 
     builder
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(WindowState::default())
         .invoke_handler(tauri::generate_handler![
             read_file,
             write_file,
             export_html,
+            render_html,
+            write_binary,
             document_stats,
             open_path,
             new_window,

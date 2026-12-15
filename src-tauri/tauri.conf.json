@@ -13,6 +13,10 @@
     "withGlobalTauri": false,
     "windows": [],
     "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": ["$HOME/**", "/Volumes/**"]
+      },
       "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
     }
   },

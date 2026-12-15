@@ -24,6 +24,7 @@
     "@codemirror/view": "^6.44.3",
     "@lezer/highlight": "^1.2.5",
     "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-clipboard-manager": "^2.5.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-bubble-menu": "^3.35.2",
@@ -34,6 +35,8 @@
     "@tiptap/markdown": "^3.35.2",
     "@tiptap/pm": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
-    "codemirror": "^6.0.2"
+    "codemirror": "^6.0.2",
+    "marked": "^17.0.6",
+    "pdfmake": "^0.3.16"
   }
 }

@@ -4,8 +4,12 @@ import { RichEditor } from "./editor-rich";
 import { SourceEditor } from "./editor-source";
 import { Toolbar } from "./toolbar";
 import { SettingsPanel } from "./settings-panel";
+import { openMenu, closeMenu, isMenuOpen, type MenuEntry } from "./menu";
+import { setupContextMenu } from "./context-menu";
+import { SlashMenu } from "./slash-menu";
+import { ExportDialog } from "./export-dialog";
 import { applyAppearance, getSettings, onSettingsChange, resolvedTheme, updateSettings } from "./settings";
-import { fileName, isDesktop, isMac, platform } from "./platform";
+import { fileName, isDesktop, isMac, platform, setDocumentPath } from "./platform";
 
 // ------------------------------------------------------------------ struttura della pagina
 
@@ -15,7 +19,7 @@ document.documentElement.classList.toggle("desktop", isDesktop);
 const app = document.querySelector<HTMLElement>("#app")!;
 app.innerHTML = `
   <header class="titlebar" data-tauri-drag-region>
-    <div class="title" data-tauri-drag-region><span class="name"></span><span class="dirty" title="Modifiche non salvate"></span></div>
+    <button class="title" type="button" aria-haspopup="menu" title="File" data-menu-align="center"><span class="name"></span><span class="dirty" title="Modifiche non salvate"></span><span class="title-chev">${icons.chevronDown}</span></button>
     <button class="icon-btn settings-btn" type="button" aria-label="Impostazioni" title="Impostazioni">${icons.settings}</button>
   </header>
   <main class="scroller">
@@ -41,9 +45,16 @@ const doc = {
 };
 
 const toolbar = new Toolbar();
+const slash = new SlashMenu();
 const callbacks = {
-  onChange: () => markDirty(),
-  onSelection: () => toolbar.update(),
+  onChange: () => {
+    markDirty();
+    slash.update(active(), true);
+  },
+  onSelection: () => {
+    toolbar.update();
+    slash.update(active(), false);
+  },
   onLinkShortcut: () => {
     toolbar.update();
     app.dispatchEvent(new CustomEvent("link-shortcut"));
@@ -116,6 +127,7 @@ async function load(path: string) {
   try {
     const d = await platform.readFile(path);
     doc.path = d.path;
+    setDocumentPath(d.path);
     doc.crlf = d.crlf;
     doc.dirty = false;
     active().setMarkdown(d.content);
@@ -152,6 +164,7 @@ async function save(as = false): Promise<boolean> {
   try {
     await platform.writeFile(path, getMarkdown(), doc.crlf);
     doc.path = path;
+    setDocumentPath(path);
     doc.dirty = false;
     renderTitle();
     report();
@@ -162,15 +175,16 @@ async function save(as = false): Promise<boolean> {
   }
 }
 
-async function exportHtml() {
-  const base = fileName(doc.path ?? suggestedName()).replace(/\.[^.]+$/, "");
-  const path = await platform.pickSavePath(`${base}.html`, "html");
-  if (!path) return;
-  try {
-    await platform.exportHtml(path, getMarkdown(), base);
-  } catch (e) {
-    await platform.error(`Esportazione non riuscita.\n\n${e}`);
-  }
+const exportDialog = new ExportDialog({
+  markdown: () => getMarkdown(),
+  baseName: () => fileName(doc.path ?? suggestedName()).replace(/\.[^.]+$/, ""),
+});
+
+function openExport() {
+  closeMenu();
+  slash.close();
+  toolbar.hide();
+  exportDialog.open();
 }
 
 /** Prima di chiudere: true se si può procedere. */
@@ -188,11 +202,38 @@ function newDoc() {
 
 // ------------------------------------------------------------------ comandi (menu e scorciatoie)
 
-const settingsPanel = new SettingsPanel($(".settings-btn"), {
-  newDoc,
-  open: openFiles,
-  save: () => save(),
-  exportHtml,
+const settingsPanel = new SettingsPanel($(".settings-btn"));
+
+// Menu File: si apre cliccando sul nome del documento.
+const mod = isMac ? "⌘" : "Ctrl+";
+const shift = isMac ? "⇧" : "Shift+";
+const fileEntries: MenuEntry[] = [
+  { label: "Nuovo documento", icon: "newFile", keys: `${mod}N`, action: newDoc },
+  { label: "Apri…", icon: "folder", keys: `${mod}O`, action: openFiles },
+  "sep",
+  { label: "Salva", icon: "save", keys: `${mod}S`, action: () => save() },
+  { label: "Salva con nome…", icon: "save", keys: `${shift}${mod}S`, action: () => save(true) },
+  "sep",
+  { label: "Esporta…", icon: "export", keys: `${shift}${mod}E`, action: openExport },
+];
+function toggleFileMenu(anchor: HTMLElement) {
+  if (isMenuOpen() && anchor.classList.contains("active")) return closeMenu();
+  settingsPanel.close();
+  slash.close();
+  toolbar.hide();
+  openMenu(fileEntries, anchor);
+}
+const titleBtn = $(".title");
+titleBtn.addEventListener("click", () => toggleFileMenu(titleBtn));
+
+// Menu del tasto destro.
+// Menu del tasto destro, con la barra di formattazione sopra (anche senza testo selezionato).
+setupContextMenu(scroller, active, (t) => {
+  slash.close();
+  toolbar.update();
+  const caret = t.hasSelection() ? null : t.caretRect();
+  if (caret) toolbar.pin(caret);
+  return toolbar.rect();
 });
 
 function command(id: string) {
@@ -201,7 +242,8 @@ function command(id: string) {
     case "open": return openFiles();
     case "save": return save();
     case "save-as": return save(true);
-    case "export-html": return exportHtml();
+    case "export":
+    case "export-html": return openExport();
     case "close": return platform.desktop?.window().close();
     case "settings": return settingsPanel.toggle();
     case "toggle-mode": return updateSettings({ view: mode === "rich" ? "source" : "rich" });
@@ -218,8 +260,8 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     return command("toggle-mode");
   }
-  const map: Record<string, string> = { n: "new", o: "open", s: e.shiftKey ? "save-as" : "save", w: "close", ",": "settings" };
-  if (map[k] && (k === "s" || !e.shiftKey)) {
+  const map: Record<string, string> = { n: "new", o: "open", s: e.shiftKey ? "save-as" : "save", w: "close", ",": "settings", e: "export" };
+  if (map[k] && (k === "s" || e.shiftKey === (k === "e"))) {
     e.preventDefault();
     command(map[k]);
   }
@@ -258,6 +300,7 @@ async function start() {
 
   const win = d.window();
   const s = getSettings();
+
   if (s.theme !== "system") win.setTheme(resolvedTheme(s));
 
   await d.onMenu(command);

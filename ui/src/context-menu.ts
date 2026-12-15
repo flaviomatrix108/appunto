@@ -1,0 +1,158 @@
+// Menu del tasto destro nell'editor: appunti, trasformazioni del testo, tabelle e immagini.
+// Funziona con entrambi gli editor, che implementano EditTarget.
+
+import { openMenu, type MenuEntry } from "./menu";
+import { isMac, platform } from "./platform";
+import type { FormatTarget } from "./toolbar";
+
+/** Trasforma un pezzo di testo; `prev` è il carattere che lo precede ("" a inizio documento). */
+export type TextTransform = (text: string, prev: string) => string;
+
+export interface EditTarget extends FormatTarget {
+  hasSelection(): boolean;
+  selectedText(): string;
+  inTable(): boolean;
+  transformSelection(fn: TextTransform): void;
+  replaceSelectionWithMarkdown(md: string): void;
+  insertImage(src: string, alt: string): void;
+  selectAtPoint(x: number, y: number): void;
+  caretRect(): DOMRect | null;
+  /** Il comando che si sta scrivendo dopo "/", se c'è. */
+  slashQuery(): { from: number; to: number; query: string; rect: DOMRect } | null;
+  deleteText(from: number, to: number): void;
+}
+
+const mod = isMac ? "⌘" : "Ctrl+";
+
+// ------------------------------------------------------------------ trasformazioni
+
+const upper: TextTransform = (t) => t.toLocaleUpperCase("it");
+const lower: TextTransform = (t) => t.toLocaleLowerCase("it");
+const isWordChar = (c: string) => /[\p{L}\p{N}]/u.test(c);
+const capitalize: TextTransform = (t, prev) => {
+  let out = "";
+  let before = prev;
+  for (const ch of t) {
+    out += isWordChar(before) ? ch.toLocaleLowerCase("it") : ch.toLocaleUpperCase("it");
+    before = ch;
+  }
+  return out;
+};
+
+// ------------------------------------------------------------------ testo → tabella
+
+const SEPARATORS = ["\t", "|", ";", ","];
+
+/**
+ * Trasforma righe di testo in una tabella Markdown. Le colonne si ricavano dal primo
+ * separatore presente in tutte le righe (tabulazione, |, ; oppure ,); la prima riga fa da intestazione.
+ */
+export function textToTable(text: string): string {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const sep = lines.length ? SEPARATORS.find((s) => lines.every((l) => l.includes(s))) : undefined;
+  let rows = lines.map((l) => {
+    if (!sep) return [l];
+    const cells = l.split(sep).map((c) => c.trim());
+    if (sep === "|") {
+      if (cells[0] === "") cells.shift();
+      if (cells[cells.length - 1] === "") cells.pop();
+    }
+    return cells;
+  });
+  // Righe di separazione già presenti (|---|---|) vanno scartate.
+  rows = rows.filter((r) => !r.every((c) => /^:?-{3,}:?$/.test(c)));
+  if (!rows.length) rows = [["Colonna 1", "Colonna 2", "Colonna 3"]];
+  const cols = Math.max(...rows.map((r) => r.length));
+  if (rows.length === 1) rows.push(Array(cols).fill(""));
+  const fmt = (r: string[]) =>
+    `| ${Array.from({ length: cols }, (_, i) => (r[i] ?? "").replace(/\|/g, "\\|")).join(" | ")} |`;
+  return [fmt(rows[0]), `| ${Array(cols).fill("---").join(" | ")} |`, ...rows.slice(1).map(fmt)].join("\n") + "\n";
+}
+
+// ------------------------------------------------------------------ appunti
+
+function copyOrCut(target: EditTarget, kind: "copy" | "cut") {
+  target.focus();
+  document.execCommand(kind);
+}
+
+async function paste(target: EditTarget) {
+  let text = "";
+  try {
+    text = (await platform.readClipboard()) ?? "";
+  } catch {
+    return;
+  }
+  if (!text) return;
+  target.focus();
+  // Un evento "incolla" vero e proprio: così l'editor si comporta esattamente come con ⌘V.
+  const el = document.activeElement as HTMLElement | null;
+  try {
+    const data = new DataTransfer();
+    data.setData("text/plain", text);
+    const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
+    el?.dispatchEvent(ev);
+    if (ev.defaultPrevented) return;
+  } catch {}
+  document.execCommand("insertText", false, text);
+}
+
+// ------------------------------------------------------------------ immagine
+
+export async function insertImage(target: EditTarget) {
+  const src = await platform.pickImage();
+  if (!src) return target.focus();
+  const name = src.startsWith("data:") ? "" : decodeURI(src.split("/").pop() ?? "");
+  target.insertImage(src, name.replace(/\.[^.]+$/, ""));
+}
+
+// ------------------------------------------------------------------ menu
+
+function entries(t: EditTarget): MenuEntry[] {
+  const sel = t.hasSelection();
+  return [
+    { label: "Taglia", icon: "cut", keys: `${mod}X`, disabled: !sel, action: () => copyOrCut(t, "cut") },
+    { label: "Copia", icon: "copy", keys: `${mod}C`, disabled: !sel, action: () => copyOrCut(t, "copy") },
+    { label: "Incolla", icon: "paste", keys: `${mod}V`, action: () => paste(t) },
+    "sep",
+    {
+      label: "Trasforma",
+      icon: "textCase",
+      disabled: !sel,
+      submenu: [
+        { label: "MAIUSCOLO", action: () => t.transformSelection(upper) },
+        { label: "minuscolo", action: () => t.transformSelection(lower) },
+        { label: "Iniziali Maiuscole", action: () => t.transformSelection(capitalize) },
+      ],
+    },
+    "sep",
+    {
+      label: "Fai una tabella",
+      icon: "table",
+      disabled: t.inTable(),
+      action: () => (sel ? t.replaceSelectionWithMarkdown(textToTable(t.selectedText())) : t.run("table")),
+    },
+    { label: "Inserisci immagine…", icon: "image", action: () => insertImage(t) },
+  ];
+}
+
+/**
+ * Sostituisce il menu del tasto destro di sistema dentro `area`. Prima seleziona la parola
+ * sotto il puntatore (come fa macOS), così compare anche la barra di formattazione.
+ */
+export function setupContextMenu(
+  area: HTMLElement,
+  getTarget: () => EditTarget,
+  /** Mostra la barra di formattazione; restituisce dove si trova, per non coprirla. */
+  showToolbar: (t: EditTarget) => DOMRect | null,
+) {
+  area.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    const t = getTarget();
+    t.selectAtPoint(e.clientX, e.clientY);
+    const bar = showToolbar(t);
+    let y = e.clientY;
+    if (bar && bar.bottom > y && bar.top < y + 60) y = bar.bottom + 4; // la barra è sotto il testo: il menu va più in basso
+    openMenu(entries(t), { x: e.clientX, y });
+  });
+}

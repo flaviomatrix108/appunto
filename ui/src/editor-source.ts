@@ -9,7 +9,8 @@ import { languages } from "@codemirror/language-data";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { tags as t } from "@lezer/highlight";
 import type { Cmd, FormatTarget } from "./toolbar";
-import type { EditorCallbacks } from "./editor-rich";
+import { SLASH, type EditorCallbacks } from "./editor-rich";
+import type { EditTarget, TextTransform } from "./context-menu";
 
 const highlight = HighlightStyle.define([
   { tag: t.heading1, fontWeight: "700", fontSize: "1.3em", color: "var(--text-strong)" },
@@ -58,7 +59,7 @@ const PREFIX_TEST: Partial<Record<Cmd, RegExp>> = {
   orderedList: /^\d+[.)]\s/,
 };
 
-export class SourceEditor implements FormatTarget {
+export class SourceEditor implements FormatTarget, EditTarget {
   readonly host: HTMLElement;
   private view: EditorView;
   private extensions: Extension[];
@@ -122,6 +123,80 @@ export class SourceEditor implements FormatTarget {
 
   isEmpty() {
     return this.view.state.doc.length === 0;
+  }
+
+  // ---------------------------------------------------------------- EditTarget (menu del tasto destro)
+
+  hasSelection() {
+    return !this.view.state.selection.main.empty;
+  }
+
+  selectedText() {
+    const { from, to } = this.view.state.selection.main;
+    return this.doc.sliceString(from, to);
+  }
+
+  inTable() {
+    return /^\s*\|/.test(this.doc.lineAt(this.view.state.selection.main.from).text);
+  }
+
+  transformSelection(fn: TextTransform) {
+    const { from, to } = this.view.state.selection.main;
+    if (from === to) return;
+    const text = fn(this.doc.sliceString(from, to), this.doc.sliceString(Math.max(0, from - 1), from));
+    this.dispatch({ from, to, insert: text }, EditorSelection.single(from, from + text.length));
+    this.view.focus();
+  }
+
+  /** Sostituisce la selezione con un blocco Markdown, separato da righe vuote. */
+  replaceSelectionWithMarkdown(md: string) {
+    const { from, to } = this.view.state.selection.main;
+    const before = this.doc.sliceString(Math.max(0, from - 2), from);
+    const after = this.doc.sliceString(to, to + 2);
+    const lead = from === 0 || before === "\n\n" ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+    const trail = to === this.doc.length || after === "\n\n" ? "" : after.startsWith("\n") ? "\n" : "\n\n";
+    const insert = lead + md.trimEnd() + trail;
+    this.dispatch({ from, to, insert }, EditorSelection.single(from + lead.length));
+    this.view.focus();
+  }
+
+  selectAtPoint(x: number, y: number) {
+    const pos = this.view.posAtCoords({ x, y });
+    this.view.focus();
+    if (pos == null) return;
+    const { from, to, empty } = this.view.state.selection.main;
+    if (!empty && pos >= from && pos <= to) return;
+    const w = this.view.state.wordAt(pos);
+    this.view.dispatch({ selection: w ? { anchor: w.from, head: w.to } : { anchor: pos } });
+  }
+
+  caretRect(): DOMRect | null {
+    const c = this.view.coordsAtPos(this.view.state.selection.main.head);
+    return c ? new DOMRect(c.left, c.top, 0, c.bottom - c.top) : null;
+  }
+
+  slashQuery() {
+    const sel = this.view.state.selection.main;
+    if (!sel.empty) return null;
+    const line = this.doc.lineAt(sel.head);
+    const m = SLASH.exec(line.text.slice(0, sel.head - line.from));
+    if (!m) return null;
+    const from = sel.head - m[1].length - 1;
+    const c = this.view.coordsAtPos(from);
+    if (!c) return null;
+    return { from, to: sel.head, query: m[1], rect: new DOMRect(c.left, c.top, 0, c.bottom - c.top) };
+  }
+
+  deleteText(from: number, to: number) {
+    this.dispatch({ from, to }, EditorSelection.single(from));
+    this.view.focus();
+  }
+
+  insertImage(src: string, alt: string) {
+    const { from, to } = this.view.state.selection.main;
+    const insert = `![${alt}](${src})`;
+    this.dispatch({ from, to, insert }, EditorSelection.single(from + insert.length));
+    this.view.focus();
   }
 
   // ---------------------------------------------------------------- FormatTarget
