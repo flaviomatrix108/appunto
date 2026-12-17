@@ -2,6 +2,7 @@
 
 import { icons, type IconName } from "./icons";
 import { getSettings, onSettingsChange, updateSettings, type Settings } from "./settings";
+import { onLangChange, t } from "./i18n";
 
 type Option<V> = { value: V; label: string; icon?: IconName };
 
@@ -13,7 +14,6 @@ export class SettingsPanel {
   constructor(private button: HTMLElement) {
     this.panel.className = "settings";
     this.panel.setAttribute("role", "dialog");
-    this.panel.setAttribute("aria-label", "Impostazioni");
     this.build();
     document.body.append(this.panel);
 
@@ -25,6 +25,10 @@ export class SettingsPanel {
       if (e.key === "Escape" && this.open) this.close();
     });
     onSettingsChange(() => this.refresh());
+    onLangChange(() => {
+      this.build();
+      this.refresh();
+    });
   }
 
   toggle() {
@@ -52,33 +56,41 @@ export class SettingsPanel {
 
   private build() {
     const p = this.panel;
-    p.innerHTML = `<div class="settings-head"><span>Impostazioni</span></div>`;
+    this.refreshers = [];
+    p.setAttribute("aria-label", t("settings"));
+    p.innerHTML = `<div class="settings-head"><span>${t("settings")}</span></div>`;
 
     p.append(
-      this.segmented("Tema", "theme", [
-        { value: "light", label: "Chiaro", icon: "sun" },
-        { value: "dark", label: "Scuro", icon: "moon" },
-        { value: "system", label: "Sistema", icon: "monitor" },
+      this.segmented(t("settings.theme"), "theme", [
+        { value: "light", label: t("settings.light"), icon: "sun" },
+        { value: "dark", label: t("settings.dark"), icon: "moon" },
+        { value: "system", label: t("settings.system"), icon: "monitor" },
       ]),
-      this.segmented("Visualizzazione", "view", [
-        { value: "rich", label: "Testo", icon: "eye" },
-        { value: "source", label: "Codice", icon: "code" },
+      this.segmented(t("settings.view"), "view", [
+        { value: "rich", label: t("settings.rich"), icon: "eye" },
+        { value: "source", label: t("settings.source"), icon: "code" },
       ]),
-      this.segmented("Carattere", "font", [
+      this.segmented(t("settings.font"), "font", [
         { value: "sans", label: "Sans" },
         { value: "serif", label: "Serif" },
         { value: "mono", label: "Mono" },
       ]),
-      this.slider("Dimensione", "fontSize", 13, 24),
-      this.segmented("Larghezza", "width", [
-        { value: "narrow", label: "Stretta" },
-        { value: "medium", label: "Media" },
-        { value: "wide", label: "Ampia" },
+      this.slider(t("settings.size"), "fontSize", 13, 24),
+      this.segmented(t("settings.width"), "width", [
+        { value: "narrow", label: t("settings.narrow") },
+        { value: "medium", label: t("settings.medium") },
+        { value: "wide", label: t("settings.wide") },
       ]),
       this.divider(),
-      this.toggleRow("Conteggio parole", "wordCount"),
-      this.toggleRow("Controllo ortografico", "spellcheck"),
-      this.toggleRow("Apri a schermo intero", "fullscreen"),
+      this.toggleRow(t("settings.wordCount"), "wordCount"),
+      this.toggleRow(t("settings.spellcheck"), "spellcheck"),
+      this.divider(),
+      // I nomi delle lingue restano nella loro lingua, così si trovano sempre.
+      this.select(t("settings.language"), "language", [
+        { value: "system", label: t("settings.system") },
+        { value: "en", label: "English" },
+        { value: "it", label: "Italiano" },
+      ]),
     );
   }
 
@@ -138,7 +150,26 @@ export class SettingsPanel {
     return r;
   }
 
-  private toggleRow(label: string, key: "wordCount" | "spellcheck" | "fullscreen") {
+  /** Menu a tendina (nativo del sistema), con l'etichetta a sinistra. */
+  private select<K extends keyof Settings>(label: string, key: K, options: Option<Settings[K]>[]) {
+    const r = this.row(label);
+    const wrap = document.createElement("div");
+    wrap.className = "select";
+    const sel = document.createElement("select");
+    sel.setAttribute("aria-label", label);
+    for (const o of options) sel.append(new Option(o.label, String(o.value)));
+    sel.addEventListener("change", () => {
+      const o = options.find((x) => String(x.value) === sel.value);
+      if (o) updateSettings({ [key]: o.value } as Partial<Settings>);
+    });
+    this.refreshers.push(() => (sel.value = String(getSettings()[key])));
+    wrap.append(sel);
+    wrap.insertAdjacentHTML("beforeend", icons.chevronDown);
+    r.append(wrap);
+    return r;
+  }
+
+  private toggleRow(label: string, key: "wordCount" | "spellcheck") {
     const r = this.row(label);
     const sw = document.createElement("button");
     sw.type = "button";

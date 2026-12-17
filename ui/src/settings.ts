@@ -1,6 +1,8 @@
 // Impostazioni: salvate in localStorage e condivise in tempo reale tra tutte
 // le finestre (l'evento "storage" arriva alle altre finestre).
 
+import type { LangSetting } from "./i18n";
+
 export type Theme = "light" | "dark" | "system";
 export type ViewMode = "rich" | "source";
 export type FontFamily = "sans" | "serif" | "mono";
@@ -12,9 +14,9 @@ export interface Settings {
   font: FontFamily;
   fontSize: number;
   width: Width;
-  fullscreen: boolean;
   wordCount: boolean;
   spellcheck: boolean;
+  language: LangSetting;
 }
 
 const KEY = "appunto.settings";
@@ -25,9 +27,9 @@ export const defaults: Settings = {
   font: "sans",
   fontSize: 17,
   width: "medium",
-  fullscreen: false,
   wordCount: true,
   spellcheck: false,
+  language: "system",
 };
 
 type Listener = (s: Settings, changed: Partial<Settings>) => void;

@@ -5,34 +5,36 @@
 import { icons, type IconName } from "./icons";
 import { insertImage, type EditTarget } from "./context-menu";
 import type { Cmd } from "./toolbar";
+import { getLang, t, type Key } from "./i18n";
 
 interface Command {
   cmd: Cmd;
-  label: string;
+  /** Chiave di traduzione del nome. */
+  label: Key;
   icon: IconName;
-  /** Altre parole con cui trovarlo. */
+  /** Altre parole con cui trovarlo, in inglese e in italiano. */
   alias: string;
 }
 
 const COMMANDS: Command[] = [
-  { cmd: "h1", label: "Titolo 1", icon: "h1", alias: "h1 heading intestazione" },
-  { cmd: "h2", label: "Titolo 2", icon: "h2", alias: "h2 heading sottotitolo" },
-  { cmd: "h3", label: "Titolo 3", icon: "h3", alias: "h3 heading" },
-  { cmd: "paragraph", label: "Testo", icon: "paragraph", alias: "paragrafo normale p" },
-  { cmd: "bold", label: "Grassetto", icon: "bold", alias: "bold b neretto" },
-  { cmd: "italic", label: "Corsivo", icon: "italic", alias: "italic i" },
-  { cmd: "strike", label: "Barrato", icon: "strike", alias: "strike strikethrough" },
-  { cmd: "bulletList", label: "Elenco puntato", icon: "bulletList", alias: "lista punti bullet ul" },
-  { cmd: "orderedList", label: "Elenco numerato", icon: "orderedList", alias: "lista numeri ol" },
-  { cmd: "taskList", label: "Lista di controllo", icon: "taskList", alias: "checkbox todo cose da fare task" },
-  { cmd: "quote", label: "Citazione", icon: "quote", alias: "quote blockquote" },
-  { cmd: "codeBlock", label: "Blocco di codice", icon: "codeBlock", alias: "code codice" },
-  { cmd: "table", label: "Tabella", icon: "table", alias: "table griglia" },
-  { cmd: "image", label: "Immagine", icon: "image", alias: "image img foto" },
-  { cmd: "divider", label: "Linea divisoria", icon: "divider", alias: "divider hr separatore riga" },
+  { cmd: "h1", label: "fmt.h1", icon: "h1", alias: "h1 heading title titolo intestazione" },
+  { cmd: "h2", label: "fmt.h2", icon: "h2", alias: "h2 heading subtitle titolo sottotitolo" },
+  { cmd: "h3", label: "fmt.h3", icon: "h3", alias: "h3 heading titolo" },
+  { cmd: "paragraph", label: "fmt.paragraph", icon: "paragraph", alias: "text paragraph normal testo paragrafo p" },
+  { cmd: "bold", label: "fmt.bold", icon: "bold", alias: "bold b strong grassetto neretto" },
+  { cmd: "italic", label: "fmt.italic", icon: "italic", alias: "italic i emphasis corsivo" },
+  { cmd: "strike", label: "fmt.strike", icon: "strike", alias: "strike strikethrough barrato" },
+  { cmd: "bulletList", label: "fmt.bulletList", icon: "bulletList", alias: "list bullet ul elenco lista punti" },
+  { cmd: "orderedList", label: "fmt.orderedList", icon: "orderedList", alias: "list numbered ol elenco lista numeri" },
+  { cmd: "taskList", label: "fmt.taskList", icon: "taskList", alias: "checklist checkbox todo task lista controllo cose da fare" },
+  { cmd: "quote", label: "fmt.quote", icon: "quote", alias: "quote blockquote citazione" },
+  { cmd: "codeBlock", label: "fmt.codeBlock", icon: "codeBlock", alias: "code block codice blocco" },
+  { cmd: "table", label: "fmt.table", icon: "table", alias: "table grid tabella griglia" },
+  { cmd: "image", label: "fmt.image", icon: "image", alias: "image img picture photo immagine foto" },
+  { cmd: "divider", label: "fmt.divider", icon: "divider", alias: "divider hr line rule separator linea separatore riga" },
 ];
 
-const norm = (s: string) => s.toLocaleLowerCase("it").normalize("NFD").replace(/\p{M}/gu, "");
+const norm = (s: string) => s.toLocaleLowerCase(getLang()).normalize("NFD").replace(/\p{M}/gu, "");
 
 export class SlashMenu {
   private root = document.createElement("div");
@@ -77,7 +79,7 @@ export class SlashMenu {
     }
 
     const query = norm(q.query);
-    this.list = COMMANDS.filter((c) => !query || norm(`${c.label} ${c.alias}`).split(/\s+/).some((w) => w.startsWith(query)) || norm(c.label).includes(query));
+    this.list = COMMANDS.filter((c) => !query || norm(`${t(c.label)} ${c.alias}`).split(/\s+/).some((w) => w.startsWith(query)) || norm(t(c.label)).includes(query));
     if (!this.list.length) {
       this.dismissedAt = q.from;
       return this.close();
@@ -103,7 +105,7 @@ export class SlashMenu {
         row.className = "menu-item";
         row.setAttribute("role", "option");
         row.classList.toggle("selected", i === this.index);
-        row.innerHTML = `${icons[c.icon]}<span>${c.label}</span>`;
+        row.innerHTML = `${icons[c.icon]}<span>${t(c.label)}</span>`;
         row.addEventListener("mouseenter", () => this.select(i));
         row.addEventListener("click", () => this.choose(i));
         return row;

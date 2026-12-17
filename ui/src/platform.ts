@@ -8,6 +8,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as dialog from "@tauri-apps/plugin-dialog";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
 import { Marked } from "marked";
+import { t } from "./i18n";
 
 // Istanza propria: quella globale di `marked` viene estesa dall'editor.
 const md = new Marked({ gfm: true });
@@ -31,7 +32,7 @@ const MD_FILTER = [{ name: "Markdown", extensions: ["md", "markdown", "mdown", "
 const IMAGE_EXT = ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp"];
 
 export function fileName(path: string | null): string {
-  if (!path) return "Senza titolo";
+  if (!path) return t("untitled");
   return path.split(/[\\/]/).pop() || path;
 }
 
@@ -66,29 +67,33 @@ const desktop = {
 
   reportDocument: (path: string | null, pristine: boolean) => invoke<void>("report_document", { path, pristine }),
   takePendingFile: () => invoke<string | null>("take_pending_file"),
+  /** Lingua dei menu nativi (macOS). */
+  setLanguage: (lang: string) => invoke<void>("set_language", { lang }),
   onPendingFile: (cb: () => void) => listen("pending-file", cb),
   onMenu: (cb: (id: string) => void) => listen<string>("menu", (e) => cb(e.payload)),
 
   /** Chiede cosa fare delle modifiche non salvate: "save" | "discard" | "cancel". */
   async confirmUnsaved(name: string): Promise<"save" | "discard" | "cancel"> {
-    const r = await dialog.message(`Vuoi salvare le modifiche a “${name}”?`, {
-      title: "Modifiche non salvate",
+    const save = t("dialog.save");
+    const dontSave = t("dialog.dontSave");
+    const r = await dialog.message(t("dialog.unsavedQuestion", { name }), {
+      title: t("dialog.unsavedTitle"),
       kind: "warning",
-      buttons: { yes: "Salva", no: "Non salvare", cancel: "Annulla" },
+      buttons: { yes: save, no: dontSave, cancel: t("dialog.cancel") },
     });
-    if (r === "Salva" || r === "Yes") return "save";
-    if (r === "Non salvare" || r === "No") return "discard";
+    if (r === save || r === "Yes") return "save";
+    if (r === dontSave || r === "No") return "discard";
     return "cancel";
   },
 
   async error(text: string) {
-    await dialog.message(text, { title: "Errore", kind: "error" });
+    await dialog.message(text, { title: t("dialog.error"), kind: "error" });
   },
 
   readClipboard: () => readText(),
 
   async pickImage(): Promise<string | null> {
-    const res = await dialog.open({ multiple: false, directory: false, filters: [{ name: "Immagini", extensions: IMAGE_EXT }] });
+    const res = await dialog.open({ multiple: false, directory: false, filters: [{ name: t("dialog.images"), extensions: IMAGE_EXT }] });
     return typeof res === "string" ? imageReference(res) : null;
   },
 
@@ -102,7 +107,7 @@ let browserFiles = new Map<string, File>();
 const browser = {
   async readFile(path: string): Promise<LoadedDocument> {
     const f = browserFiles.get(path);
-    if (!f) throw new Error("File non disponibile");
+    if (!f) throw new Error(t("dialog.fileUnavailable"));
     const text = (await f.text()).replace(/^﻿/, "");
     return { path, content: text.replace(/\r\n/g, "\n"), crlf: text.includes("\r\n") };
   },
@@ -121,11 +126,11 @@ const browser = {
     });
   },
   async pickSavePath(suggested: string) {
-    return suggested || "documento.md";
+    return suggested || `${t("dialog.defaultName")}.md`;
   },
   async exportHtml(path: string, markdown: string, title: string, css = "") {
     const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    const page = `<!DOCTYPE html>\n<html lang="it">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n<style>${css}</style>\n</head>\n<body>\n<main>\n${await md.parse(markdown)}</main>\n</body>\n</html>\n`;
+    const page = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n<style>${css}</style>\n</head>\n<body>\n<main>\n${await md.parse(markdown)}</main>\n</body>\n</html>\n`;
     download(fileName(path), page, "text/html");
   },
   renderHtml: async (markdown: string) => md.parse(markdown),
@@ -137,7 +142,7 @@ const browser = {
     return { words, characters: markdown.replace(/\s/g, "").length, minutes: words ? Math.ceil(words / 220) : 0 };
   },
   async confirmUnsaved(name: string) {
-    return confirm(`Ci sono modifiche non salvate in “${name}”. Uscire comunque?`) ? ("discard" as const) : ("cancel" as const);
+    return confirm(t("dialog.unsavedBrowser", { name })) ? ("discard" as const) : ("cancel" as const);
   },
   async error(text: string) {
     alert(text);

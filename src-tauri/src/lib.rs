@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Mutex;
 
 use serde::Serialize;
@@ -26,6 +26,41 @@ struct WindowState {
 }
 
 static WINDOW_COUNTER: AtomicU32 = AtomicU32::new(0);
+
+// ---------------------------------------------------------------- lingua
+
+/// Lingua dei menu nativi: inglese, oppure italiano. All'avvio segue il sistema;
+/// poi la sceglie l'interfaccia (che può forzarla dalle impostazioni).
+static ITALIAN: AtomicBool = AtomicBool::new(false);
+
+/// La lingua preferita del sistema, es. "it-IT" (solo lettere, cifre e trattini).
+fn system_locale() -> String {
+    sys_locale::get_locale()
+        .unwrap_or_else(|| "en".into())
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_')
+        .collect()
+}
+
+/// Il testo nella lingua corrente.
+fn tr<'a>(en: &'a str, it: &'a str) -> &'a str {
+    if ITALIAN.load(Ordering::Relaxed) {
+        it
+    } else {
+        en
+    }
+}
+
+/// L'interfaccia comunica la lingua scelta: i menu nativi la seguono.
+#[tauri::command]
+fn set_language(app: AppHandle, lang: String) -> Result<(), String> {
+    let italian = lang == "it";
+    if ITALIAN.swap(italian, Ordering::Relaxed) != italian && cfg!(target_os = "macos") {
+        let menu = build_menu(&app).map_err(|e| e.to_string())?;
+        app.set_menu(menu).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
 
 #[derive(Serialize)]
 struct LoadedDocument {
@@ -79,9 +114,9 @@ fn write_binary(request: tauri::ipc::Request<'_>) -> Result<(), String> {
         .get("x-path")
         .and_then(|v| v.to_str().ok())
         .map(percent_decode)
-        .ok_or("Percorso mancante")?;
+        .ok_or("Missing path")?;
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
-        return Err("Dati non validi".into());
+        return Err("Invalid data".into());
     };
     md_core::write_bytes(&path, data).map_err(err_to_string)
 }
@@ -179,13 +214,15 @@ fn create_window(app: &AppHandle, file: Option<String>) -> tauri::Result<Webview
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
         })
-        .unwrap_or_else(|| "Senza titolo".into());
+        .unwrap_or_else(|| tr("Untitled", "Senza titolo").into());
 
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("index.html".into()))
         .title(title)
         .inner_size(1200.0, 820.0)
         .min_inner_size(520.0, 360.0)
         .maximized(true)
+        // La lingua del sistema, che la pagina da sola potrebbe non conoscere.
+        .initialization_script(format!("window.__APPUNTO_LOCALE__ = \"{}\";", system_locale()))
         .visible(false); // la mostra il frontend quando è pronto: niente lampi bianchi
 
     #[cfg(target_os = "macos")]
@@ -292,51 +329,51 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         "File",
         true,
         &[
-            &item("new", "Nuovo", Some("CmdOrCtrl+N"))?,
-            &item("open", "Apri…", Some("CmdOrCtrl+O"))?,
+            &item("new", tr("New", "Nuovo"), Some("CmdOrCtrl+N"))?,
+            &item("open", tr("Open…", "Apri…"), Some("CmdOrCtrl+O"))?,
             &PredefinedMenuItem::separator(app)?,
-            &item("save", "Salva", Some("CmdOrCtrl+S"))?,
-            &item("save-as", "Salva con nome…", Some("CmdOrCtrl+Shift+S"))?,
-            &item("export", "Esporta…", Some("CmdOrCtrl+Shift+E"))?,
+            &item("save", tr("Save", "Salva"), Some("CmdOrCtrl+S"))?,
+            &item("save-as", tr("Save As…", "Salva con nome…"), Some("CmdOrCtrl+Shift+S"))?,
+            &item("export", tr("Export…", "Esporta…"), Some("CmdOrCtrl+Shift+E"))?,
             &PredefinedMenuItem::separator(app)?,
-            &item("close", "Chiudi finestra", Some("CmdOrCtrl+W"))?,
+            &item("close", tr("Close Window", "Chiudi finestra"), Some("CmdOrCtrl+W"))?,
         ],
     )?;
 
     let edit = Submenu::with_items(
         app,
-        "Modifica",
+        tr("Edit", "Modifica"),
         true,
         &[
-            &PredefinedMenuItem::undo(app, Some("Annulla"))?,
-            &PredefinedMenuItem::redo(app, Some("Ripeti"))?,
+            &PredefinedMenuItem::undo(app, Some(tr("Undo", "Annulla")))?,
+            &PredefinedMenuItem::redo(app, Some(tr("Redo", "Ripeti")))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::cut(app, Some("Taglia"))?,
-            &PredefinedMenuItem::copy(app, Some("Copia"))?,
-            &PredefinedMenuItem::paste(app, Some("Incolla"))?,
-            &PredefinedMenuItem::select_all(app, Some("Seleziona tutto"))?,
+            &PredefinedMenuItem::cut(app, Some(tr("Cut", "Taglia")))?,
+            &PredefinedMenuItem::copy(app, Some(tr("Copy", "Copia")))?,
+            &PredefinedMenuItem::paste(app, Some(tr("Paste", "Incolla")))?,
+            &PredefinedMenuItem::select_all(app, Some(tr("Select All", "Seleziona tutto")))?,
         ],
     )?;
 
     let view = Submenu::with_items(
         app,
-        "Vista",
+        tr("View", "Vista"),
         true,
         &[
-            &item("toggle-mode", "Alterna testo / codice", Some("CmdOrCtrl+/"))?,
-            &item("settings", "Impostazioni…", Some("CmdOrCtrl+,"))?,
+            &item("toggle-mode", tr("Toggle Text / Code", "Alterna testo / codice"), Some("CmdOrCtrl+/"))?,
+            &item("settings", tr("Settings…", "Impostazioni…"), Some("CmdOrCtrl+,"))?,
             &PredefinedMenuItem::separator(app)?,
-            &PredefinedMenuItem::fullscreen(app, Some("Schermo intero"))?,
+            &PredefinedMenuItem::fullscreen(app, Some(tr("Enter Full Screen", "Schermo intero")))?,
         ],
     )?;
 
     let window = Submenu::with_items(
         app,
-        "Finestra",
+        tr("Window", "Finestra"),
         true,
         &[
-            &PredefinedMenuItem::minimize(app, Some("Riduci"))?,
-            &PredefinedMenuItem::maximize(app, Some("Ingrandisci"))?,
+            &PredefinedMenuItem::minimize(app, Some(tr("Minimize", "Riduci")))?,
+            &PredefinedMenuItem::maximize(app, Some(tr("Zoom", "Ingrandisci")))?,
         ],
     )?;
 
@@ -349,16 +386,16 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &[
                 &PredefinedMenuItem::about(
                     app,
-                    Some("Informazioni su Appunto"),
+                    Some(tr("About Appunto", "Informazioni su Appunto")),
                     Some(AboutMetadata::default()),
                 )?,
                 &PredefinedMenuItem::separator(app)?,
-                &item("settings-app", "Impostazioni…", None)?,
+                &item("settings-app", tr("Settings…", "Impostazioni…"), None)?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::hide(app, Some("Nascondi Appunto"))?,
-                &PredefinedMenuItem::hide_others(app, Some("Nascondi altre"))?,
+                &PredefinedMenuItem::hide(app, Some(tr("Hide Appunto", "Nascondi Appunto")))?,
+                &PredefinedMenuItem::hide_others(app, Some(tr("Hide Others", "Nascondi altre")))?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, Some("Esci da Appunto"))?,
+                &PredefinedMenuItem::quit(app, Some(tr("Quit Appunto", "Esci da Appunto")))?,
             ],
         )?;
         Menu::with_items(app, &[&app_menu, &file, &edit, &view, &window])
@@ -373,6 +410,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 // ---------------------------------------------------------------- avvio
 
 pub fn run() {
+    ITALIAN.store(system_locale().to_lowercase().starts_with("it"), Ordering::Relaxed);
     let builder = tauri::Builder::default();
 
     #[cfg(any(windows, target_os = "linux"))]
@@ -397,7 +435,8 @@ pub fn run() {
             open_path,
             new_window,
             report_document,
-            take_pending_file
+            take_pending_file,
+            set_language
         ])
         // Su macOS la barra dei menu è fuori dalla finestra; su Windows/Linux
         // la omettiamo per una finestra pulita (le scorciatoie sono gestite dall'interfaccia).
@@ -436,7 +475,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("errore durante l'avvio dell'app")
+        .expect("error while starting the app")
         .run(|app, event| match event {
             // macOS: file aperti dal Finder ("Apri con…", doppio clic).
             #[cfg(target_os = "macos")]

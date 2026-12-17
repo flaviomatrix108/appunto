@@ -6,10 +6,12 @@ import {
   exportCss,
   loadExportSettings,
   PAGE_SIZES,
+  pageLabel,
   saveExportSettings,
   type ExportSettings,
 } from "./export-settings";
 import { imageAsDataUrl, platform, resolveImageSrc } from "./platform";
+import { num, onLangChange, t } from "./i18n";
 
 const PT = 4 / 3; // pixel per punto
 
@@ -38,6 +40,15 @@ export class ExportDialog {
   constructor(private source: ExportSource) {
     this.overlay.className = "export-overlay";
     this.build();
+    onLangChange(() => {
+      this.overlay.replaceChildren();
+      this.refreshers = [];
+      this.build();
+      if (this.isOpen) {
+        this.refresh();
+        this.layoutPreview();
+      }
+    });
     this.overlay.addEventListener("mousedown", (e) => {
       if (e.target === this.overlay) this.close();
     });
@@ -93,24 +104,24 @@ export class ExportDialog {
     card.className = "export-card";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-modal", "true");
-    card.setAttribute("aria-label", "Esporta");
+    card.setAttribute("aria-label", t("export.title"));
 
     const side = document.createElement("div");
     side.className = "export-side";
-    side.innerHTML = `<div class="export-title">Esporta</div>`;
+    side.innerHTML = `<div class="export-title">${t("export.title")}</div>`;
     side.append(
-      this.segmented("Formato", "format", [
+      this.segmented(t("export.format"), "format", [
         { value: "pdf", label: "PDF" },
         { value: "html", label: "HTML" },
       ]),
-      this.segmented("Pagina", "page", (Object.keys(PAGE_SIZES) as (keyof typeof PAGE_SIZES)[]).map((k) => ({ value: k, label: PAGE_SIZES[k].label }))),
-      this.segmented("Carattere", "font", [
+      this.segmented(t("export.page"), "page", (Object.keys(PAGE_SIZES) as (keyof typeof PAGE_SIZES)[]).map((k) => ({ value: k, label: pageLabel(k) }))),
+      this.segmented(t("export.font"), "font", [
         { value: "sans", label: "Sans" },
         { value: "serif", label: "Serif" },
         { value: "mono", label: "Mono" },
       ]),
-      this.slider("Dimensione del testo", "size", 8, 16, 0.5, "pt"),
-      this.slider("Margini", "margin", 5, 40, 1, "mm"),
+      this.slider(t("export.textSize"), "size", 8, 16, 0.5, "pt"),
+      this.slider(t("export.margins"), "margin", 5, 40, 1, "mm"),
     );
 
     const actions = document.createElement("div");
@@ -118,7 +129,7 @@ export class ExportDialog {
     const cancel = document.createElement("button");
     cancel.type = "button";
     cancel.className = "btn";
-    cancel.textContent = "Annulla";
+    cancel.textContent = t("export.cancel");
     cancel.addEventListener("click", () => this.close());
     this.exportBtn = document.createElement("button");
     this.exportBtn.type = "button";
@@ -187,7 +198,7 @@ export class ExportDialog {
     input.addEventListener("input", () => this.set({ [key]: Number(input.value) }));
     this.refreshers.push(() => {
       input.value = String(this.s[key]);
-      out.textContent = `${String(this.s[key]).replace(".", ",")} ${unit}`;
+      out.textContent = `${num(this.s[key])} ${unit}`;
     });
     wrap.append(input, out);
     r.append(wrap);
@@ -204,7 +215,7 @@ export class ExportDialog {
   private refresh() {
     this.refreshers.forEach((f) => f());
     this.styleEl.textContent = exportCss(this.s, ".export-doc");
-    this.exportBtn.innerHTML = `${icons.export}<span>Esporta ${this.s.format === "pdf" ? "PDF" : "HTML"}…</span>`;
+    this.exportBtn.innerHTML = `${icons.export}<span>${t("export.button", { format: this.s.format.toUpperCase() })}</span>`;
   }
 
   // ---------------------------------------------------------------- anteprima
@@ -239,9 +250,10 @@ export class ExportDialog {
     if (p.height) {
       const usable = h - (this.s.margin / 25.4) * 96 * 2;
       const pages = Math.max(1, Math.ceil((this.docEl.scrollHeight - (this.s.margin / 25.4) * 96 * 2) / usable));
-      this.info.textContent = `${p.label} · ${this.s.format === "pdf" ? `circa ${pages} ${pages === 1 ? "pagina" : "pagine"}` : "larghezza della pagina"}`;
+      const pdfInfo = pages === 1 ? t("export.onePage") : t("export.pages", { n: pages });
+      this.info.textContent = `${pageLabel(this.s.page)} · ${this.s.format === "pdf" ? pdfInfo : t("export.pageWidth")}`;
     } else {
-      this.info.textContent = this.s.format === "pdf" ? "Pagina unica, alta quanto il testo" : "Larghezza A4, altezza libera";
+      this.info.textContent = t(this.s.format === "pdf" ? "export.fullPdf" : "export.fullHtml");
     }
   }
 
@@ -255,7 +267,7 @@ export class ExportDialog {
     if (!path) return;
     this.busy = true;
     this.exportBtn.disabled = true;
-    this.exportBtn.querySelector("span")!.textContent = "Esportazione…";
+    this.exportBtn.querySelector("span")!.textContent = t("export.busy");
     try {
       const md = this.source.markdown();
       if (s.format === "pdf") {
@@ -268,7 +280,7 @@ export class ExportDialog {
       this.close();
     } catch (e) {
       this.busy = false;
-      await platform.error(`Esportazione non riuscita.\n\n${e}`);
+      await platform.error(`${t("dialog.exportFailed")}\n\n${e}`);
     } finally {
       this.busy = false;
       this.exportBtn.disabled = false;

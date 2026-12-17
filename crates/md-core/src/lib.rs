@@ -15,17 +15,17 @@ pub const MARKDOWN_EXTENSIONS: &[&str] = &["md", "markdown", "mdown", "mkd", "mk
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("impossibile leggere {path}: {source}")]
+    #[error("couldn't read {path}: {source}")]
     Read {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("impossibile scrivere {path}: {source}")]
+    #[error("couldn't write {path}: {source}")]
     Write {
         path: PathBuf,
         source: std::io::Error,
     },
-    #[error("il file {0} non è testo UTF-8 valido")]
+    #[error("{0} is not valid UTF-8 text")]
     NotUtf8(PathBuf),
 }
 
@@ -140,7 +140,7 @@ pub fn to_html_page_with_css(markdown: &str, title: &str, css: &str) -> String {
     let css = css.replace("</", "<\\/"); // non può chiudere il tag <style>
     let title = html_escape(title);
     format!(
-        "<!DOCTYPE html>\n<html lang=\"it\">\n<head>\n<meta charset=\"utf-8\">\n\
+        "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n\
 <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title}</title>\n\
 <style>{css}</style>\n</head>\n<body>\n<main>\n{body}</main>\n</body>\n</html>\n"
     )

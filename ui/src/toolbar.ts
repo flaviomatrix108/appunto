@@ -5,6 +5,7 @@
 import { icons, type IconName } from "./icons";
 import { isMac } from "./platform";
 import { isAnchoredMenuOpen } from "./menu";
+import { onLangChange, t, type Key } from "./i18n";
 
 export type Cmd =
   | "bold" | "italic" | "underline" | "strike" | "code" | "link"
@@ -30,41 +31,42 @@ const alt = isMac ? "⌥" : "Alt+";
 interface Item {
   cmd: Cmd;
   icon: IconName;
-  label: string;
+  /** Chiave di traduzione del nome. */
+  label: Key;
   keys?: string;
 }
 
 const BLOCKS: Item[] = [
-  { cmd: "h1", icon: "h1", label: "Titolo 1", keys: `${mod}${alt}1` },
-  { cmd: "h2", icon: "h2", label: "Titolo 2", keys: `${mod}${alt}2` },
-  { cmd: "h3", icon: "h3", label: "Titolo 3", keys: `${mod}${alt}3` },
-  { cmd: "paragraph", icon: "paragraph", label: "Testo", keys: `${mod}${alt}0` },
+  { cmd: "h1", icon: "h1", label: "fmt.h1", keys: `${mod}${alt}1` },
+  { cmd: "h2", icon: "h2", label: "fmt.h2", keys: `${mod}${alt}2` },
+  { cmd: "h3", icon: "h3", label: "fmt.h3", keys: `${mod}${alt}3` },
+  { cmd: "paragraph", icon: "paragraph", label: "fmt.paragraph", keys: `${mod}${alt}0` },
 ];
 
 const INLINE: Item[] = [
-  { cmd: "bold", icon: "bold", label: "Grassetto", keys: `${mod}B` },
-  { cmd: "italic", icon: "italic", label: "Corsivo", keys: `${mod}I` },
-  { cmd: "strike", icon: "strike", label: "Barrato", keys: `${mod}${shift}X` },
-  { cmd: "code", icon: "code", label: "Codice", keys: `${mod}E` },
-  { cmd: "link", icon: "link", label: "Link", keys: `${mod}K` },
+  { cmd: "bold", icon: "bold", label: "fmt.bold", keys: `${mod}B` },
+  { cmd: "italic", icon: "italic", label: "fmt.italic", keys: `${mod}I` },
+  { cmd: "strike", icon: "strike", label: "fmt.strike", keys: `${mod}${shift}X` },
+  { cmd: "code", icon: "code", label: "fmt.code", keys: `${mod}E` },
+  { cmd: "link", icon: "link", label: "fmt.link", keys: `${mod}K` },
 ];
 
 const LISTS: Item[] = [
-  { cmd: "bulletList", icon: "bulletList", label: "Elenco puntato", keys: `${mod}${shift}8` },
-  { cmd: "orderedList", icon: "orderedList", label: "Elenco numerato", keys: `${mod}${shift}7` },
-  { cmd: "taskList", icon: "taskList", label: "Lista di controllo", keys: `${mod}${shift}9` },
+  { cmd: "bulletList", icon: "bulletList", label: "fmt.bulletList", keys: `${mod}${shift}8` },
+  { cmd: "orderedList", icon: "orderedList", label: "fmt.orderedList", keys: `${mod}${shift}7` },
+  { cmd: "taskList", icon: "taskList", label: "fmt.taskList", keys: `${mod}${shift}9` },
 ];
 
 const MORE: (Item | "sep")[] = [
-  { cmd: "underline", icon: "underline", label: "Sottolineato", keys: `${mod}U` },
-  { cmd: "quote", icon: "quote", label: "Citazione", keys: `${mod}${shift}B` },
-  { cmd: "codeBlock", icon: "codeBlock", label: "Blocco di codice", keys: `${mod}${alt}C` },
+  { cmd: "underline", icon: "underline", label: "fmt.underline", keys: `${mod}U` },
+  { cmd: "quote", icon: "quote", label: "fmt.quote", keys: `${mod}${shift}B` },
+  { cmd: "codeBlock", icon: "codeBlock", label: "fmt.codeBlock", keys: `${mod}${alt}C` },
   "sep",
-  { cmd: "table", icon: "table", label: "Tabella" },
-  { cmd: "image", icon: "image", label: "Immagine" },
-  { cmd: "divider", icon: "divider", label: "Linea divisoria" },
+  { cmd: "table", icon: "table", label: "fmt.table" },
+  { cmd: "image", icon: "image", label: "fmt.image" },
+  { cmd: "divider", icon: "divider", label: "fmt.divider" },
   "sep",
-  { cmd: "clear", icon: "eraser", label: "Rimuovi formattazione" },
+  { cmd: "clear", icon: "eraser", label: "fmt.clear" },
 ];
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = "", html = ""): HTMLElementTagNameMap[K] {
@@ -91,10 +93,22 @@ export class Toolbar {
 
   constructor() {
     this.root.setAttribute("role", "toolbar");
-    this.root.setAttribute("aria-label", "Formattazione");
     this.buildBar();
     this.buildLinkRow();
     this.root.append(this.bar, this.linkRow);
+    this.linkInput.type = "url";
+    this.linkInput.spellcheck = false;
+    this.linkInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        this.applyLink();
+      }
+    });
+    onLangChange(() => {
+      this.hide();
+      this.buildBar();
+      this.buildLinkRow();
+    });
     document.body.append(this.root, this.tooltip);
 
     // Cliccare sulla barra non deve togliere la selezione dall'editor.
@@ -178,8 +192,8 @@ export class Toolbar {
   private button(item: Item, extraCls = ""): HTMLButtonElement {
     const b = el("button", `tb-btn ${extraCls}`, icons[item.icon]);
     b.type = "button";
-    b.setAttribute("aria-label", item.label);
-    b.dataset.tip = item.label;
+    b.setAttribute("aria-label", t(item.label));
+    b.dataset.tip = t(item.label);
     if (item.keys) b.dataset.keys = item.keys;
     this.withTooltip(b);
     return b;
@@ -191,10 +205,13 @@ export class Toolbar {
   }
 
   private buildBar() {
+    this.root.setAttribute("aria-label", t("fmt.toolbar"));
+    this.buttons.clear();
+    this.bar.replaceChildren();
     // Stile del blocco (Testo / Titoli) a tendina
     const blockBtn = el("button", "tb-btn tb-select");
     blockBtn.type = "button";
-    blockBtn.dataset.tip = "Stile paragrafo";
+    blockBtn.dataset.tip = t("fmt.blockStyle");
     blockBtn.append(this.blockLabel, el("span", "chev", icons.chevronDown));
     this.withTooltip(blockBtn);
     blockBtn.addEventListener("click", () => this.openMenu(blockBtn, BLOCKS));
@@ -210,7 +227,7 @@ export class Toolbar {
       return g;
     };
 
-    const moreBtn = this.button({ cmd: "clear", icon: "more", label: "Altro" }, "tb-more");
+    const moreBtn = this.button({ cmd: "clear", icon: "more", label: "fmt.more" }, "tb-more");
     moreBtn.addEventListener("click", () => this.openMenu(moreBtn, MORE));
 
     this.bar.append(blockBtn, el("div", "tb-sep"), group(INLINE), el("div", "tb-sep"), group(LISTS), el("div", "tb-sep"), moreBtn);
@@ -218,32 +235,24 @@ export class Toolbar {
 
   private buildLinkRow() {
     const icon = el("span", "link-icon", icons.link);
-    this.linkInput.type = "url";
-    this.linkInput.spellcheck = false;
-    this.linkInput.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        this.applyLink();
-      }
-    });
-    const ok = this.button({ cmd: "link", icon: "check", label: "Applica" }, "tb-small");
+    const ok = this.button({ cmd: "link", icon: "check", label: "fmt.apply" }, "tb-small");
     ok.addEventListener("click", () => this.applyLink());
-    const remove = this.button({ cmd: "link", icon: "trash", label: "Rimuovi link" }, "tb-small link-remove");
+    const remove = this.button({ cmd: "link", icon: "trash", label: "fmt.removeLink" }, "tb-small link-remove");
     remove.addEventListener("click", () => {
       this.target?.run("link", "");
       this.exitLinkMode(true);
     });
-    this.linkRow.append(icon, this.linkInput, ok, remove);
+    this.linkRow.replaceChildren(icon, this.linkInput, ok, remove);
   }
 
   // ---------------------------------------------------------------- stato
 
   private refreshState() {
-    const t = this.target!;
-    for (const [cmd, b] of this.buttons) b.classList.toggle("active", t.isActive(cmd));
+    const target = this.target!;
+    for (const [cmd, b] of this.buttons) b.classList.toggle("active", target.isActive(cmd));
     // "Testo" è l'impostazione predefinita, anche se nell'elenco viene dopo i titoli.
-    const block = BLOCKS.find((b) => b.cmd !== "paragraph" && t.isActive(b.cmd)) ?? BLOCKS.find((b) => b.cmd === "paragraph")!;
-    this.blockLabel.textContent = block.label;
+    const block = BLOCKS.find((b) => b.cmd !== "paragraph" && target.isActive(b.cmd)) ?? BLOCKS.find((b) => b.cmd === "paragraph")!;
+    this.blockLabel.textContent = t(block.label);
   }
 
   private exec(cmd: Cmd) {
@@ -257,7 +266,7 @@ export class Toolbar {
   private enterLinkMode(kind: "link" | "image") {
     this.linkMode = kind;
     this.root.classList.add("linking");
-    this.linkInput.placeholder = kind === "link" ? "Incolla o scrivi un link…" : "Indirizzo dell'immagine…";
+    this.linkInput.placeholder = t(kind === "link" ? "fmt.linkPlaceholder" : "fmt.imagePlaceholder");
     this.linkInput.value = kind === "link" ? this.target?.currentLink() ?? "" : "";
     this.linkRow.querySelector<HTMLElement>(".link-remove")!.hidden = kind !== "link" || !this.linkInput.value;
     this.hideTooltip();
@@ -299,7 +308,7 @@ export class Toolbar {
         m.append(el("div", "menu-sep"));
         continue;
       }
-      const row = el("button", "menu-item", `${icons[it.icon]}<span>${it.label}</span>`);
+      const row = el("button", "menu-item", `${icons[it.icon]}<span>${t(it.label)}</span>`);
       row.type = "button";
       row.setAttribute("role", "menuitem");
       if (it.keys) row.append(el("kbd", "", it.keys));

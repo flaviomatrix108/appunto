@@ -11,6 +11,15 @@ import { tags as t } from "@lezer/highlight";
 import type { Cmd, FormatTarget } from "./toolbar";
 import { SLASH, type EditorCallbacks } from "./editor-rich";
 import type { EditTarget, TextTransform } from "./context-menu";
+import { onLangChange, t as tr } from "./i18n";
+
+/** Il suggerimento del documento vuoto: un elemento il cui testo segue la lingua. */
+function placeholderText(): HTMLElement {
+  const el = document.createElement("span");
+  el.textContent = tr("placeholder");
+  onLangChange(() => (el.textContent = tr("placeholder")));
+  return el;
+}
 
 const highlight = HighlightStyle.define([
   { tag: t.heading1, fontWeight: "700", fontSize: "1.3em", color: "var(--text-strong)" },
@@ -76,7 +85,7 @@ export class SourceEditor implements FormatTarget, EditTarget {
           EditorView.lineWrapping,
           markdown({ base: markdownLanguage, codeLanguages: languages }),
           syntaxHighlighting(highlight),
-          placeholder("Inizia a scrivere…"),
+          placeholder(placeholderText()),
           keymap.of([
             { key: "Mod-b", run: fmt("bold") },
             { key: "Mod-i", run: fmt("italic") },
@@ -370,7 +379,7 @@ export class SourceEditor implements FormatTarget, EditTarget {
       }
       case "table": {
         const line = this.doc.lineAt(to);
-        const tpl = "\n\n| Colonna 1 | Colonna 2 | Colonna 3 |\n| --- | --- | --- |\n|  |  |  |\n";
+        const tpl = `\n\n| ${[1, 2, 3].map((n) => tr("table.column", { n })).join(" | ")} |\n| --- | --- | --- |\n|  |  |  |\n`;
         return this.dispatch({ from: line.to, insert: tpl }, EditorSelection.single(line.to + 4, line.to + 13));
       }
       case "codeBlock": {

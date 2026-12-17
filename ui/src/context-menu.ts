@@ -4,6 +4,7 @@
 import { openMenu, type MenuEntry } from "./menu";
 import { isMac, platform } from "./platform";
 import type { FormatTarget } from "./toolbar";
+import { getLang, t } from "./i18n";
 
 /** Trasforma un pezzo di testo; `prev` è il carattere che lo precede ("" a inizio documento). */
 export type TextTransform = (text: string, prev: string) => string;
@@ -26,14 +27,14 @@ const mod = isMac ? "⌘" : "Ctrl+";
 
 // ------------------------------------------------------------------ trasformazioni
 
-const upper: TextTransform = (t) => t.toLocaleUpperCase("it");
-const lower: TextTransform = (t) => t.toLocaleLowerCase("it");
+const upper: TextTransform = (s) => s.toLocaleUpperCase(getLang());
+const lower: TextTransform = (s) => s.toLocaleLowerCase(getLang());
 const isWordChar = (c: string) => /[\p{L}\p{N}]/u.test(c);
-const capitalize: TextTransform = (t, prev) => {
+const capitalize: TextTransform = (text, prev) => {
   let out = "";
   let before = prev;
-  for (const ch of t) {
-    out += isWordChar(before) ? ch.toLocaleLowerCase("it") : ch.toLocaleUpperCase("it");
+  for (const ch of text) {
+    out += isWordChar(before) ? ch.toLocaleLowerCase(getLang()) : ch.toLocaleUpperCase(getLang());
     before = ch;
   }
   return out;
@@ -61,7 +62,7 @@ export function textToTable(text: string): string {
   });
   // Righe di separazione già presenti (|---|---|) vanno scartate.
   rows = rows.filter((r) => !r.every((c) => /^:?-{3,}:?$/.test(c)));
-  if (!rows.length) rows = [["Colonna 1", "Colonna 2", "Colonna 3"]];
+  if (!rows.length) rows = [[1, 2, 3].map((n) => t("table.column", { n }))];
   const cols = Math.max(...rows.map((r) => r.length));
   if (rows.length === 1) rows.push(Array(cols).fill(""));
   const fmt = (r: string[]) =>
@@ -108,31 +109,32 @@ export async function insertImage(target: EditTarget) {
 
 // ------------------------------------------------------------------ menu
 
-function entries(t: EditTarget): MenuEntry[] {
-  const sel = t.hasSelection();
+function entries(target: EditTarget): MenuEntry[] {
+  const tg = target;
+  const sel = tg.hasSelection();
   return [
-    { label: "Taglia", icon: "cut", keys: `${mod}X`, disabled: !sel, action: () => copyOrCut(t, "cut") },
-    { label: "Copia", icon: "copy", keys: `${mod}C`, disabled: !sel, action: () => copyOrCut(t, "copy") },
-    { label: "Incolla", icon: "paste", keys: `${mod}V`, action: () => paste(t) },
+    { label: t("ctx.cut"), icon: "cut", keys: `${mod}X`, disabled: !sel, action: () => copyOrCut(tg, "cut") },
+    { label: t("ctx.copy"), icon: "copy", keys: `${mod}C`, disabled: !sel, action: () => copyOrCut(tg, "copy") },
+    { label: t("ctx.paste"), icon: "paste", keys: `${mod}V`, action: () => paste(tg) },
     "sep",
     {
-      label: "Trasforma",
+      label: t("ctx.transform"),
       icon: "textCase",
       disabled: !sel,
       submenu: [
-        { label: "MAIUSCOLO", action: () => t.transformSelection(upper) },
-        { label: "minuscolo", action: () => t.transformSelection(lower) },
-        { label: "Iniziali Maiuscole", action: () => t.transformSelection(capitalize) },
+        { label: t("ctx.upper"), action: () => tg.transformSelection(upper) },
+        { label: t("ctx.lower"), action: () => tg.transformSelection(lower) },
+        { label: t("ctx.capitalize"), action: () => tg.transformSelection(capitalize) },
       ],
     },
     "sep",
     {
-      label: "Fai una tabella",
+      label: t("ctx.makeTable"),
       icon: "table",
-      disabled: t.inTable(),
-      action: () => (sel ? t.replaceSelectionWithMarkdown(textToTable(t.selectedText())) : t.run("table")),
+      disabled: tg.inTable(),
+      action: () => (sel ? tg.replaceSelectionWithMarkdown(textToTable(tg.selectedText())) : tg.run("table")),
     },
-    { label: "Inserisci immagine…", icon: "image", action: () => insertImage(t) },
+    { label: t("ctx.insertImage"), icon: "image", action: () => insertImage(tg) },
   ];
 }
 

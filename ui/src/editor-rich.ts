@@ -11,6 +11,7 @@ import { Placeholder } from "@tiptap/extensions";
 import type { Cmd, FormatTarget } from "./toolbar";
 import type { EditTarget, TextTransform } from "./context-menu";
 import { resolveImageSrc } from "./platform";
+import { onLangChange, t } from "./i18n";
 
 // Le immagini locali (percorsi relativi al documento) vanno tradotte in un indirizzo
 // che la finestra può caricare; nel Markdown resta il percorso originale.
@@ -49,7 +50,7 @@ export class RichEditor implements FormatTarget, EditTarget {
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: false } }),
         LocalImage.configure({ inline: false, allowBase64: true }),
-        Placeholder.configure({ placeholder: "Inizia a scrivere…" }),
+        Placeholder.configure({ placeholder: () => t("placeholder") }),
         Markdown.configure({ indentation: { style: "space", size: 2 } }),
       ],
       editorProps: {
@@ -70,6 +71,8 @@ export class RichEditor implements FormatTarget, EditTarget {
       onFocus: () => cb.onSelection(),
       onBlur: () => setTimeout(cb.onSelection, 0),
     });
+    // Il testo segnaposto si rilegge al prossimo aggiornamento: ne provochiamo uno.
+    onLangChange(() => this.editor.view.dispatch(this.editor.state.tr));
   }
 
   setMarkdown(md: string) {

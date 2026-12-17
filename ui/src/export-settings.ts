@@ -2,6 +2,8 @@
 // di stile che le applica: lo stesso per l'anteprima e per l'HTML esportato, e il più
 // vicino possibile al PDF (stessi caratteri, dimensioni in punti, margini in mm).
 
+import { t } from "./i18n";
+
 export type ExportFormat = "pdf" | "html";
 export type PageSize = "a4" | "a5" | "a3" | "letter" | "full";
 export type ExportFont = "sans" | "serif" | "mono";
@@ -17,13 +19,18 @@ export interface ExportSettings {
 }
 
 /** Dimensioni in punti (1/72 di pollice). "Completa" è una pagina unica alta quanto il testo. */
-export const PAGE_SIZES: Record<PageSize, { label: string; width: number; height?: number }> = {
-  a4: { label: "A4", width: 595.28, height: 841.89 },
-  a5: { label: "A5", width: 419.53, height: 595.28 },
-  a3: { label: "A3", width: 841.89, height: 1190.55 },
-  letter: { label: "Lettera", width: 612, height: 792 },
-  full: { label: "Completa", width: 595.28 },
+export const PAGE_SIZES: Record<PageSize, { width: number; height?: number }> = {
+  a4: { width: 595.28, height: 841.89 },
+  a5: { width: 419.53, height: 595.28 },
+  a3: { width: 841.89, height: 1190.55 },
+  letter: { width: 612, height: 792 },
+  full: { width: 595.28 },
 };
+
+/** Nome del formato pagina nella lingua corrente. */
+export function pageLabel(p: PageSize): string {
+  return p === "letter" ? t("export.letter") : p === "full" ? t("export.full") : p.toUpperCase();
+}
 
 export const FONT_STACKS: Record<ExportFont, string> = {
   sans: "Helvetica, Arial, sans-serif",

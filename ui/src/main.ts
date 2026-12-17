@@ -10,6 +10,10 @@ import { SlashMenu } from "./slash-menu";
 import { ExportDialog } from "./export-dialog";
 import { applyAppearance, getSettings, onSettingsChange, resolvedTheme, updateSettings } from "./settings";
 import { fileName, isDesktop, isMac, platform, setDocumentPath } from "./platform";
+import { getLang, num, onLangChange, resolveLang, setLang, t } from "./i18n";
+
+// La lingua va scelta prima di costruire qualsiasi parte dell'interfaccia.
+setLang(resolveLang(getSettings().language));
 
 // ------------------------------------------------------------------ struttura della pagina
 
@@ -19,8 +23,8 @@ document.documentElement.classList.toggle("desktop", isDesktop);
 const app = document.querySelector<HTMLElement>("#app")!;
 app.innerHTML = `
   <header class="titlebar" data-tauri-drag-region>
-    <button class="title" type="button" aria-haspopup="menu" title="File" data-menu-align="center"><span class="name"></span><span class="dirty" title="Modifiche non salvate"></span><span class="title-chev">${icons.chevronDown}</span></button>
-    <button class="icon-btn settings-btn" type="button" aria-label="Impostazioni" title="Impostazioni">${icons.settings}</button>
+    <button class="title" type="button" aria-haspopup="menu" data-menu-align="center"><span class="name"></span><span class="dirty"></span><span class="title-chev">${icons.chevronDown}</span></button>
+    <button class="icon-btn settings-btn" type="button">${icons.settings}</button>
   </header>
   <main class="scroller">
     <div class="page">
@@ -35,6 +39,15 @@ const $ = <T extends HTMLElement>(s: string) => app.querySelector<T>(s)!;
 const scroller = $(".scroller");
 const nameEl = $(".title .name");
 const countEl = $(".count");
+
+/** Testi fissi della barra del titolo, da riscrivere quando cambia la lingua. */
+function renderChrome() {
+  $(".title").title = t("title.file");
+  $(".title .dirty").title = t("title.unsaved");
+  $(".settings-btn").title = t("settings");
+  $(".settings-btn").setAttribute("aria-label", t("settings"));
+}
+renderChrome();
 
 // ------------------------------------------------------------------ stato del documento
 
@@ -100,7 +113,7 @@ function renderTitle() {
   nameEl.textContent = name;
   app.classList.toggle("is-dirty", doc.dirty);
   document.title = name;
-  platform.desktop?.window().setTitle(`${name}${doc.dirty ? " — modificato" : ""}`);
+  platform.desktop?.window().setTitle(`${name}${doc.dirty ? ` — ${t("title.edited")}` : ""}`);
 }
 
 /** Comunica a Rust il file mostrato e se la finestra è riutilizzabile. */
@@ -115,9 +128,11 @@ function scheduleCount() {
   countTimer = window.setTimeout(async () => {
     if (!getSettings().wordCount) return;
     const s = await platform.stats(getMarkdown());
-    countEl.textContent = s.words
-      ? `${s.words.toLocaleString("it")} ${s.words === 1 ? "parola" : "parole"} · ${s.minutes} min di lettura`
-      : "";
+    countEl.textContent = !s.words
+      ? ""
+      : s.words === 1
+        ? t("count.word", { m: s.minutes })
+        : t("count.words", { n: num(s.words), m: s.minutes });
   }, 250);
 }
 
@@ -137,7 +152,7 @@ async function load(path: string) {
     scroller.scrollTop = 0;
     active().focus();
   } catch (e) {
-    await platform.error(`Impossibile aprire il file.\n\n${e}`);
+    await platform.error(`${t("dialog.openFailed")}\n\n${e}`);
   }
 }
 
@@ -151,7 +166,7 @@ async function openFiles() {
 
 function suggestedName() {
   const firstHeading = /^#{1,6}\s+(.+)$/m.exec(getMarkdown())?.[1];
-  const base = (firstHeading ?? "Senza titolo").replace(/[\\/:*?"<>|#]/g, "").trim().slice(0, 60) || "Senza titolo";
+  const base = (firstHeading ?? t("untitled")).replace(/[\\/:*?"<>|#]/g, "").trim().slice(0, 60) || t("untitled");
   return `${base}.md`;
 }
 
@@ -170,7 +185,7 @@ async function save(as = false): Promise<boolean> {
     report();
     return true;
   } catch (e) {
-    await platform.error(`Impossibile salvare il file.\n\n${e}`);
+    await platform.error(`${t("dialog.saveFailed")}\n\n${e}`);
     return false;
   }
 }
@@ -207,21 +222,21 @@ const settingsPanel = new SettingsPanel($(".settings-btn"));
 // Menu File: si apre cliccando sul nome del documento.
 const mod = isMac ? "⌘" : "Ctrl+";
 const shift = isMac ? "⇧" : "Shift+";
-const fileEntries: MenuEntry[] = [
-  { label: "Nuovo documento", icon: "newFile", keys: `${mod}N`, action: newDoc },
-  { label: "Apri…", icon: "folder", keys: `${mod}O`, action: openFiles },
+const fileEntries = (): MenuEntry[] => [
+  { label: t("file.new"), icon: "newFile", keys: `${mod}N`, action: newDoc },
+  { label: t("file.open"), icon: "folder", keys: `${mod}O`, action: openFiles },
   "sep",
-  { label: "Salva", icon: "save", keys: `${mod}S`, action: () => save() },
-  { label: "Salva con nome…", icon: "save", keys: `${shift}${mod}S`, action: () => save(true) },
+  { label: t("file.save"), icon: "save", keys: `${mod}S`, action: () => save() },
+  { label: t("file.saveAs"), icon: "save", keys: `${shift}${mod}S`, action: () => save(true) },
   "sep",
-  { label: "Esporta…", icon: "export", keys: `${shift}${mod}E`, action: openExport },
+  { label: t("file.export"), icon: "export", keys: `${shift}${mod}E`, action: openExport },
 ];
 function toggleFileMenu(anchor: HTMLElement) {
   if (isMenuOpen() && anchor.classList.contains("active")) return closeMenu();
   settingsPanel.close();
   slash.close();
   toolbar.hide();
-  openMenu(fileEntries, anchor);
+  openMenu(fileEntries(), anchor);
 }
 const titleBtn = $(".title");
 titleBtn.addEventListener("click", () => toggleFileMenu(titleBtn));
@@ -282,7 +297,16 @@ onSettingsChange((s, changed) => {
   applySettings();
   if (changed.view) setMode(s.view);
   if (changed.theme) platform.desktop?.window().setTheme(s.theme === "system" ? null : resolvedTheme(s));
-  if (changed.fullscreen !== undefined) platform.desktop?.window().setFullscreen(s.fullscreen);
+  if (changed.language) setLang(resolveLang(s.language));
+});
+
+onLangChange(() => {
+  closeMenu();
+  slash.close();
+  renderChrome();
+  renderTitle();
+  scheduleCount();
+  platform.desktop?.setLanguage(getLang());
 });
 
 // ------------------------------------------------------------------ avvio
@@ -302,6 +326,7 @@ async function start() {
   const s = getSettings();
 
   if (s.theme !== "system") win.setTheme(resolvedTheme(s));
+  d.setLanguage(getLang());
 
   await d.onMenu(command);
   await d.onPendingFile(async () => {
@@ -327,7 +352,6 @@ async function start() {
 
   await win.show();
   await win.setFocus();
-  if (s.fullscreen) await win.setFullscreen(true);
   active().focus();
 }
 
