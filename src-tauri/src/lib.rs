@@ -11,9 +11,7 @@ use std::sync::Mutex;
 
 use serde::Serialize;
 use tauri::menu::{AboutMetadata, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{
-    AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
-};
+use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 #[derive(Default)]
 struct WindowState {
@@ -510,7 +508,7 @@ pub fn run() {
         .run(|app, event| match event {
             // macOS: file aperti dal Finder ("Apri con…", doppio clic).
             #[cfg(target_os = "macos")]
-            RunEvent::Opened { urls } => {
+            tauri::RunEvent::Opened { urls } => {
                 for url in urls {
                     if let Ok(path) = url.to_file_path() {
                         let _ = open_in_window(app, path.to_string_lossy().into_owned());
@@ -519,7 +517,7 @@ pub fn run() {
             }
             // macOS: clic sull'icona nel Dock senza finestre aperte.
             #[cfg(target_os = "macos")]
-            RunEvent::Reopen {
+            tauri::RunEvent::Reopen {
                 has_visible_windows: false,
                 ..
             } => {
