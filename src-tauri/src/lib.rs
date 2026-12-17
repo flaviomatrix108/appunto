@@ -91,7 +91,12 @@ fn write_file(path: String, content: String, crlf: bool) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn export_html(path: String, markdown: String, title: String, css: Option<String>) -> Result<(), String> {
+fn export_html(
+    path: String,
+    markdown: String,
+    title: String,
+    css: Option<String>,
+) -> Result<(), String> {
     let page = match css {
         Some(css) => md_core::to_html_page_with_css(&markdown, &title, &css),
         None => md_core::to_html_page(&markdown, &title),
@@ -222,7 +227,10 @@ fn create_window(app: &AppHandle, file: Option<String>) -> tauri::Result<Webview
         .min_inner_size(520.0, 360.0)
         .maximized(true)
         // La lingua del sistema, che la pagina da sola potrebbe non conoscere.
-        .initialization_script(format!("window.__APPUNTO_LOCALE__ = \"{}\";", system_locale()))
+        .initialization_script(format!(
+            "window.__APPUNTO_LOCALE__ = \"{}\";",
+            system_locale()
+        ))
         .visible(false); // la mostra il frontend quando è pronto: niente lampi bianchi
 
     #[cfg(target_os = "macos")]
@@ -333,10 +341,22 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
             &item("open", tr("Open…", "Apri…"), Some("CmdOrCtrl+O"))?,
             &PredefinedMenuItem::separator(app)?,
             &item("save", tr("Save", "Salva"), Some("CmdOrCtrl+S"))?,
-            &item("save-as", tr("Save As…", "Salva con nome…"), Some("CmdOrCtrl+Shift+S"))?,
-            &item("export", tr("Export…", "Esporta…"), Some("CmdOrCtrl+Shift+E"))?,
+            &item(
+                "save-as",
+                tr("Save As…", "Salva con nome…"),
+                Some("CmdOrCtrl+Shift+S"),
+            )?,
+            &item(
+                "export",
+                tr("Export…", "Esporta…"),
+                Some("CmdOrCtrl+Shift+E"),
+            )?,
             &PredefinedMenuItem::separator(app)?,
-            &item("close", tr("Close Window", "Chiudi finestra"), Some("CmdOrCtrl+W"))?,
+            &item(
+                "close",
+                tr("Close Window", "Chiudi finestra"),
+                Some("CmdOrCtrl+W"),
+            )?,
         ],
     )?;
 
@@ -360,8 +380,16 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         tr("View", "Vista"),
         true,
         &[
-            &item("toggle-mode", tr("Toggle Text / Code", "Alterna testo / codice"), Some("CmdOrCtrl+/"))?,
-            &item("settings", tr("Settings…", "Impostazioni…"), Some("CmdOrCtrl+,"))?,
+            &item(
+                "toggle-mode",
+                tr("Toggle Text / Code", "Alterna testo / codice"),
+                Some("CmdOrCtrl+/"),
+            )?,
+            &item(
+                "settings",
+                tr("Settings…", "Impostazioni…"),
+                Some("CmdOrCtrl+,"),
+            )?,
             &PredefinedMenuItem::separator(app)?,
             &PredefinedMenuItem::fullscreen(app, Some(tr("Enter Full Screen", "Schermo intero")))?,
         ],
@@ -410,7 +438,10 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 // ---------------------------------------------------------------- avvio
 
 pub fn run() {
-    ITALIAN.store(system_locale().to_lowercase().starts_with("it"), Ordering::Relaxed);
+    ITALIAN.store(
+        system_locale().to_lowercase().starts_with("it"),
+        Ordering::Relaxed,
+    );
     let builder = tauri::Builder::default();
 
     #[cfg(any(windows, target_os = "linux"))]
