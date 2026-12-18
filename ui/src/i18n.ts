@@ -69,6 +69,11 @@ const en = {
   "default.yes": "Use Appunto",
   "default.no": "Not now",
   "default.failed": "Couldn't set Appunto as the default app.",
+  "update.title": "Update available",
+  "update.question": "Appunto {version} is available (you have {current}). Update now? Appunto will restart.",
+  "update.yes": "Update",
+  "update.no": "Later",
+  "update.failed": "The update couldn't be installed.",
 
   // formattazione
   "fmt.toolbar": "Formatting",
@@ -187,6 +192,11 @@ const it: Record<Key, string> = {
   "default.yes": "Usa Appunto",
   "default.no": "Non ora",
   "default.failed": "Impossibile impostare Appunto come app predefinita.",
+  "update.title": "Aggiornamento disponibile",
+  "update.question": "È disponibile Appunto {version} (hai la {current}). Aggiornare adesso? Appunto si riavvierà.",
+  "update.yes": "Aggiorna",
+  "update.no": "Più tardi",
+  "update.failed": "Non è stato possibile installare l'aggiornamento.",
 
   "fmt.toolbar": "Formattazione",
   "fmt.blockStyle": "Stile paragrafo",

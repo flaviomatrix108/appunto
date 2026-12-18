@@ -12,6 +12,7 @@ import { applyAppearance, getSettings, onSettingsChange, resolvedTheme, updateSe
 import { fileName, isDesktop, isMac, platform, setDocumentPath } from "./platform";
 import { getLang, num, onLangChange, resolveLang, setLang, t } from "./i18n";
 import { askDefaultAppOnce } from "./default-app";
+import { checkForUpdate } from "./update";
 
 // La lingua va scelta prima di costruire qualsiasi parte dell'interfaccia.
 setLang(resolveLang(getSettings().language));
@@ -356,6 +357,7 @@ async function start() {
   active().focus();
 
   await askDefaultAppOnce();
+  await checkForUpdate();
 }
 
 start();

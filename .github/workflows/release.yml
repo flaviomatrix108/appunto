@@ -1,6 +1,7 @@
 # Crea gli installabili per macOS, Windows e Linux.
 # Si avvia pubblicando un tag di versione, es:  git tag v0.1.0 && git push --tags
 # Il risultato è una "bozza di release" su GitHub con tutti i file allegati.
+# Gli utenti ricevono l'aggiornamento solo quando la bozza viene pubblicata.
 name: Release
 
 on:
@@ -49,6 +50,9 @@ jobs:
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Firma degli aggiornamenti: l'app installa solo quelli firmati con questa chiave.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ github.ref_name }}
           releaseName: "Appunto ${{ github.ref_name }}"
@@ -56,3 +60,5 @@ jobs:
           releaseDraft: true
           prerelease: false
           args: ${{ matrix.args }}
+          # latest.json: l'app lo legge per sapere se c'è una versione nuova.
+          includeUpdaterJson: true
