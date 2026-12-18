@@ -15,6 +15,7 @@ const md = new Marked({ gfm: true });
 
 export const isDesktop = "__TAURI_INTERNALS__" in window;
 export const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+export const isWindows = /Win/.test(navigator.platform || navigator.userAgent);
 
 export interface LoadedDocument {
   path: string;
@@ -70,6 +71,15 @@ const desktop = {
   /** Lingua dei menu nativi (macOS). */
   setLanguage: (lang: string) => invoke<void>("set_language", { lang }),
   onPendingFile: (cb: () => void) => listen("pending-file", cb),
+
+  /** true se i file .md si aprono già con Appunto. */
+  isDefaultApp: () => invoke<boolean>("is_default_app"),
+  /** Rende Appunto l'app predefinita per i .md (su Windows apre le Impostazioni). */
+  makeDefaultApp: () => invoke<void>("make_default_app"),
+
+  /** Domanda sì/no con i pulsanti indicati: true se si sceglie il primo. */
+  ask: (text: string, title: string, okLabel: string, cancelLabel: string) =>
+    dialog.ask(text, { title, kind: "info", okLabel, cancelLabel }),
   onMenu: (cb: (id: string) => void) => listen<string>("menu", (e) => cb(e.payload)),
 
   /** Chiede cosa fare delle modifiche non salvate: "save" | "discard" | "cancel". */

@@ -511,6 +511,21 @@ kbd {
 .switch.on::after { transform: translateX(14px); }
 .settings-row:has(.switch) { cursor: default; }
 
+.settings-action {
+  height: 28px; padding: 0 12px;
+  border: 0; border-radius: 9px;
+  background: var(--bar-bg);
+  color: var(--text-strong);
+  font: inherit; font-size: 12.5px;
+  cursor: default;
+  white-space: nowrap;
+}
+.settings-action:hover { color: var(--text); }
+.settings-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.settings-done { display: inline-flex; align-items: center; gap: 5px; color: var(--muted-strong); white-space: nowrap; }
+.settings-done svg { width: 15px; height: 15px; color: var(--accent); }
+.settings-action[hidden], .settings-done[hidden] { display: none; }
+
 .select { position: relative; display: flex; align-items: center; }
 .select select {
   appearance: none; -webkit-appearance: none;

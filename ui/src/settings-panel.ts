@@ -3,6 +3,8 @@
 import { icons, type IconName } from "./icons";
 import { getSettings, onSettingsChange, updateSettings, type Settings } from "./settings";
 import { onLangChange, t } from "./i18n";
+import { platform } from "./platform";
+import { makeDefaultApp } from "./default-app";
 
 type Option<V> = { value: V; label: string; icon?: IconName };
 
@@ -37,6 +39,7 @@ export class SettingsPanel {
 
   show() {
     this.refresh();
+    this.refreshDefaultApp();
     this.open = true;
     this.panel.classList.add("visible");
     this.button.classList.add("active");
@@ -51,6 +54,9 @@ export class SettingsPanel {
   private refresh() {
     this.refreshers.forEach((r) => r());
   }
+
+  /** Lo stato dell'app predefinita viene dal sistema: si rilegge a ogni apertura. */
+  private refreshDefaultApp: () => void = () => {};
 
   // ---------------------------------------------------------------- costruzione
 
@@ -92,6 +98,38 @@ export class SettingsPanel {
         { value: "it", label: "Italiano" },
       ]),
     );
+
+    // App predefinita: solo nell'app desktop.
+    if (platform.desktop) {
+      p.append(this.divider(), this.defaultAppRow());
+    }
+  }
+
+  /** "App predefinita per .md": un pulsante, oppure "✓ Appunto" se lo è già. */
+  private defaultAppRow() {
+    const r = this.row(t("settings.defaultApp"));
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "settings-action";
+    btn.textContent = t("settings.makeDefault");
+    const done = document.createElement("span");
+    done.className = "settings-done";
+    done.innerHTML = `${icons.check}<span>${t("settings.isDefault")}</span>`;
+    const show = (isDefault: boolean) => {
+      btn.hidden = isDefault;
+      done.hidden = !isDefault;
+    };
+    show(false);
+    this.refreshDefaultApp = () => {
+      platform.desktop?.isDefaultApp().then(show, () => show(false));
+    };
+    btn.addEventListener("click", async () => {
+      // Su Windows la scelta si fa nelle Impostazioni di sistema: si ricontrolla dopo.
+      if (await makeDefaultApp()) this.refreshDefaultApp();
+    });
+    window.addEventListener("focus", () => this.open && this.refreshDefaultApp());
+    r.append(btn, done);
+    return r;
   }
 
   private row(label: string) {

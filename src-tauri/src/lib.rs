@@ -4,6 +4,8 @@
 //! (vuota, senza titolo, mai modificata) viene riutilizzata quando si apre
 //! un file; altrimenti si apre una nuova finestra.
 
+mod integration;
+
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -465,7 +467,9 @@ pub fn run() {
             new_window,
             report_document,
             take_pending_file,
-            set_language
+            set_language,
+            integration::is_default_app,
+            integration::make_default_app
         ])
         // Su macOS la barra dei menu è fuori dalla finestra; su Windows/Linux
         // la omettiamo per una finestra pulita (le scorciatoie sono gestite dall'interfaccia).

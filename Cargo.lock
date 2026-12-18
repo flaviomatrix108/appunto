@@ -42,6 +42,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 name = "appunto"
 version = "0.1.0"
 dependencies = [
+ "core-foundation",
  "md-core",
  "serde",
  "serde_json",
@@ -51,6 +52,7 @@ dependencies = [
  "tauri-plugin-clipboard-manager",
  "tauri-plugin-dialog",
  "tauri-plugin-single-instance",
+ "winreg",
 ]
 
 [[package]]

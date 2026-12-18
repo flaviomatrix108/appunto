@@ -58,6 +58,17 @@ const en = {
   "settings.language": "Language",
   "settings.wordCount": "Word count",
   "settings.spellcheck": "Spell check",
+  "settings.defaultApp": "Default app for .md",
+  "settings.makeDefault": "Use Appunto",
+  "settings.isDefault": "Appunto",
+
+  // app predefinita (domanda al primo avvio)
+  "default.title": "Open Markdown files with Appunto?",
+  "default.question": "Do you want Appunto to be the default app for Markdown (.md) files? You can change this later in Settings.",
+  "default.windowsHint": "Windows will open Settings: choose Appunto for .md files.",
+  "default.yes": "Use Appunto",
+  "default.no": "Not now",
+  "default.failed": "Couldn't set Appunto as the default app.",
 
   // formattazione
   "fmt.toolbar": "Formatting",
@@ -166,6 +177,16 @@ const it: Record<Key, string> = {
   "settings.language": "Lingua",
   "settings.wordCount": "Conteggio parole",
   "settings.spellcheck": "Controllo ortografico",
+  "settings.defaultApp": "App predefinita per .md",
+  "settings.makeDefault": "Usa Appunto",
+  "settings.isDefault": "Appunto",
+
+  "default.title": "Aprire i file Markdown con Appunto?",
+  "default.question": "Vuoi che Appunto sia l'app predefinita per i file Markdown (.md)? Puoi cambiarlo più tardi nelle Impostazioni.",
+  "default.windowsHint": "Windows aprirà le Impostazioni: scegli Appunto per i file .md.",
+  "default.yes": "Usa Appunto",
+  "default.no": "Non ora",
+  "default.failed": "Impossibile impostare Appunto come app predefinita.",
 
   "fmt.toolbar": "Formattazione",
   "fmt.blockStyle": "Stile paragrafo",

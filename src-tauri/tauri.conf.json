@@ -17,7 +17,7 @@
         "enable": true,
         "scope": ["$HOME/**", "/Volumes/**"]
       },
-      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:"
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https: data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost https: data: blob:"
     }
   },
   "bundle": {
@@ -36,7 +36,7 @@
       {
         "ext": ["md", "markdown", "mdown", "mkd"],
         "name": "Markdown",
-        "description": "Documento Markdown",
+        "description": "Markdown document",
         "role": "Editor",
         "mimeType": "text/markdown"
       }
