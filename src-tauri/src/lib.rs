@@ -502,7 +502,11 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let cwd = std::env::current_dir().ok();
-            if open_paths_from_args(&handle, std::env::args(), cwd) == 0 {
+            // Su macOS il file aperto dal Finder può arrivare (evento `Opened`)
+            // prima di qui: in quel caso la sua finestra c'è già.
+            if open_paths_from_args(&handle, std::env::args(), cwd) == 0
+                && handle.webview_windows().is_empty()
+            {
                 create_window(&handle, None)?;
             }
             Ok(())
@@ -519,13 +523,23 @@ pub fn run() {
                     }
                 }
             }
-            // macOS: clic sull'icona nel Dock senza finestre aperte.
+            // macOS: clic sull'icona nel Dock senza finestre aperte. Le finestre
+            // nascono invisibili finché la pagina non è pronta: contano anche quelle.
             #[cfg(target_os = "macos")]
             tauri::RunEvent::Reopen {
                 has_visible_windows: false,
                 ..
             } => {
-                let _ = create_window(app, None);
+                if app.webview_windows().is_empty() {
+                    let _ = create_window(app, None);
+                }
+            }
+            // macOS: chiusa l'ultima finestra l'app resta attiva (si esce con Cmd+Q).
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::ExitRequested {
+                code: None, api, ..
+            } => {
+                api.prevent_exit();
             }
             _ => {
                 let _ = app;

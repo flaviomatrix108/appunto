@@ -3,7 +3,6 @@
 // renderà semplice la futura versione online.
 
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as dialog from "@tauri-apps/plugin-dialog";
 import { readText } from "@tauri-apps/plugin-clipboard-manager";
@@ -70,7 +69,8 @@ const desktop = {
   takePendingFile: () => invoke<string | null>("take_pending_file"),
   /** Lingua dei menu nativi (macOS). */
   setLanguage: (lang: string) => invoke<void>("set_language", { lang }),
-  onPendingFile: (cb: () => void) => listen("pending-file", cb),
+  // Solo gli eventi indirizzati a questa finestra (`listen` li riceverebbe tutti).
+  onPendingFile: (cb: () => void) => getCurrentWindow().listen("pending-file", cb),
 
   /** true se i file .md si aprono già con Appunto. */
   isDefaultApp: () => invoke<boolean>("is_default_app"),
@@ -80,7 +80,7 @@ const desktop = {
   /** Domanda sì/no con i pulsanti indicati: true se si sceglie il primo. */
   ask: (text: string, title: string, okLabel: string, cancelLabel: string) =>
     dialog.ask(text, { title, kind: "info", okLabel, cancelLabel }),
-  onMenu: (cb: (id: string) => void) => listen<string>("menu", (e) => cb(e.payload)),
+  onMenu: (cb: (id: string) => void) => getCurrentWindow().listen<string>("menu", (e) => cb(e.payload)),
 
   /** Chiede cosa fare delle modifiche non salvate: "save" | "discard" | "cancel". */
   async confirmUnsaved(name: string): Promise<"save" | "discard" | "cancel"> {
