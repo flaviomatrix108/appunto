@@ -67,6 +67,8 @@ const desktop = {
 
   reportDocument: (path: string | null, pristine: boolean) => invoke<void>("report_document", { path, pristine }),
   takePendingFile: () => invoke<string | null>("take_pending_file"),
+  /** La finestra ha annullato la chiusura: ferma l'uscita dall'app in corso. */
+  cancelQuit: () => invoke<void>("cancel_quit"),
   /** Lingua dei menu nativi (macOS). */
   setLanguage: (lang: string) => invoke<void>("set_language", { lang }),
   // Solo gli eventi indirizzati a questa finestra (`listen` li riceverebbe tutti).

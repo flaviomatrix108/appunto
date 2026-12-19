@@ -27,6 +27,10 @@ struct WindowState {
 
 static WINDOW_COUNTER: AtomicU32 = AtomicU32::new(0);
 
+/// "Esci" in corso: le finestre si stanno chiudendo (ognuna chiede se salvare).
+/// Chiusa l'ultima, l'app esce; se una finestra annulla, l'uscita si ferma.
+static QUITTING: AtomicBool = AtomicBool::new(false);
+
 // ---------------------------------------------------------------- lingua
 
 /// Lingua dei menu nativi: inglese, oppure italiano. All'avvio segue il sistema;
@@ -185,6 +189,25 @@ fn report_document(
         Some(p) => docs.insert(label, p),
         None => docs.remove(&label),
     };
+}
+
+/// Una finestra ha annullato la chiusura: l'uscita dall'app si ferma.
+#[tauri::command]
+fn cancel_quit() {
+    QUITTING.store(false, Ordering::SeqCst);
+}
+
+/// Esce dall'app chiudendo prima le finestre, così ognuna può chiedere di salvare.
+fn quit(app: &AppHandle) {
+    let windows = app.webview_windows();
+    if windows.is_empty() {
+        app.exit(0);
+        return;
+    }
+    QUITTING.store(true, Ordering::SeqCst);
+    for w in windows.values() {
+        let _ = w.close();
+    }
 }
 
 /// La finestra ritira il file che deve caricare (se ce n'è uno).
@@ -423,7 +446,12 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
                 &PredefinedMenuItem::hide(app, Some(tr("Hide Appunto", "Nascondi Appunto")))?,
                 &PredefinedMenuItem::hide_others(app, Some(tr("Hide Others", "Nascondi altre")))?,
                 &PredefinedMenuItem::separator(app)?,
-                &PredefinedMenuItem::quit(app, Some(tr("Quit Appunto", "Esci da Appunto")))?,
+                // Non quello predefinito: chiuderebbe l'app senza chiedere di salvare.
+                &item(
+                    "quit",
+                    tr("Quit Appunto", "Esci da Appunto"),
+                    Some("CmdOrCtrl+Q"),
+                )?,
             ],
         )?;
         Menu::with_items(app, &[&app_menu, &file, &edit, &view, &window])
@@ -469,6 +497,7 @@ pub fn run() {
             new_window,
             report_document,
             take_pending_file,
+            cancel_quit,
             set_language,
             integration::is_default_app,
             integration::make_default_app
@@ -488,6 +517,7 @@ pub fn run() {
                 "new" => {
                     let _ = create_window(app, None);
                 }
+                "quit" => quit(app),
                 _ => {
                     let id = if id == "settings-app" { "settings" } else { id };
                     if let Some(w) = focused_window(app) {
@@ -536,12 +566,15 @@ pub fn run() {
                     let _ = create_window(app, None);
                 }
             }
-            // macOS: chiusa l'ultima finestra l'app resta attiva (si esce con Cmd+Q).
+            // macOS: chiusa l'ultima finestra l'app resta attiva, tranne quando
+            // si sta uscendo (Cmd+Q).
             #[cfg(target_os = "macos")]
             tauri::RunEvent::ExitRequested {
                 code: None, api, ..
             } => {
-                api.prevent_exit();
+                if !QUITTING.load(Ordering::SeqCst) {
+                    api.prevent_exit();
+                }
             }
             _ => {
                 let _ = app;

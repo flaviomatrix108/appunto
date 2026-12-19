@@ -345,7 +345,10 @@ async function start() {
   });
 
   await win.onCloseRequested(async (e) => {
-    if (!(await confirmClose())) e.preventDefault();
+    if (!(await confirmClose())) {
+      e.preventDefault();
+      await d.cancelQuit(); // se si stava uscendo dall'app, l'uscita si ferma
+    }
   });
 
   const pending = await d.takePendingFile();
