@@ -25,7 +25,7 @@ export const defaults: Settings = {
   theme: "system",
   view: "rich",
   font: "sans",
-  fontSize: 17,
+  fontSize: 16,
   width: "medium",
   wordCount: true,
   spellcheck: false,

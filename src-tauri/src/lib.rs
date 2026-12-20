@@ -248,7 +248,6 @@ fn create_window(app: &AppHandle, file: Option<String>) -> tauri::Result<Webview
         .title(title)
         .inner_size(1200.0, 820.0)
         .min_inner_size(520.0, 360.0)
-        .maximized(true)
         // La lingua del sistema, che la pagina da sola potrebbe non conoscere.
         .initialization_script(format!(
             "window.__APPUNTO_LOCALE__ = \"{}\";",
@@ -262,6 +261,7 @@ fn create_window(app: &AppHandle, file: Option<String>) -> tauri::Result<Webview
         .hidden_title(true);
 
     let window = builder.build()?;
+    fit_to_screen(&window);
     window.on_window_event({
         let app = app.clone();
         let label = label.clone();
@@ -275,6 +275,21 @@ fn create_window(app: &AppHandle, file: Option<String>) -> tauri::Result<Webview
         }
     });
     Ok(window)
+}
+
+/// Porta la finestra a circa due terzi dell'area utile dello schermo, centrata.
+fn fit_to_screen(window: &WebviewWindow) {
+    const SHARE: f64 = 0.65;
+    let Ok(Some(monitor)) = window.current_monitor() else {
+        return;
+    };
+    let area = monitor.work_area();
+    let w = (area.size.width as f64 * SHARE).round() as u32;
+    let h = (area.size.height as f64 * SHARE).round() as u32;
+    let x = area.position.x + ((area.size.width - w) / 2) as i32;
+    let y = area.position.y + ((area.size.height - h) / 2) as i32;
+    let _ = window.set_size(tauri::PhysicalSize::new(w, h));
+    let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
 }
 
 fn open_in_window(app: &AppHandle, path: String) -> tauri::Result<()> {
