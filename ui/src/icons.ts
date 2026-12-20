@@ -50,6 +50,13 @@ export const icons = {
   paragraph: line('<path d="M5 7V5h14v2M12 5v14M9.5 19h5"/>'),
   folder: line('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/>'),
   save: line('<path d="M5.5 4H16l4 4v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4Z"/><path d="M8 4v4h7V4M8 20v-6h8v6"/>'),
+  tick: line('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  tableHeader: line('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M10 10v10"/><path d="M5.5 6.5h13v1.5h-13z" fill="currentColor"/>'),
+  columnAdd: line('<rect x="3" y="4" width="10" height="16" rx="2.5"/><path d="M8 4v16M18 9v6M15 12h6"/>'),
+  rowAdd: line('<rect x="3" y="3" width="18" height="10" rx="2.5"/><path d="M3 8h18M12 15.5v6M9 18.5h6"/>'),
+  columnDelete: line('<rect x="3" y="4" width="10" height="16" rx="2.5"/><path d="M8 4v16M16 10l4 4M20 10l-4 4"/>'),
+  rowDelete: line('<rect x="3" y="3" width="18" height="10" rx="2.5"/><path d="M3 8h18M10 16l4 4M14 16l-4 4"/>'),
+  tableResize: line('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12.5 15.5h4v-4M16.5 15.5l-5-5"/>'),
   export: line('<path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M4 13v5.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V13"/>'),
 } as const;
 

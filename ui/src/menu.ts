@@ -9,6 +9,8 @@ export type MenuEntry =
       label: string;
       icon?: IconName;
       keys?: string;
+      /** Voce accesa/spenta: mostra un segno di spunta a destra. */
+      checked?: boolean;
       disabled?: boolean;
       action?: () => void;
       submenu?: MenuEntry[];
@@ -111,6 +113,11 @@ class PopupMenu {
       const label = document.createElement("span");
       label.textContent = e.label;
       row.append(label);
+      if (e.checked !== undefined) {
+        row.setAttribute("role", "menuitemcheckbox");
+        row.setAttribute("aria-checked", String(e.checked));
+        row.insertAdjacentHTML("beforeend", `<span class="menu-check">${e.checked ? icons.tick : ""}</span>`);
+      }
       if (e.keys) {
         const k = document.createElement("kbd");
         k.textContent = e.keys;

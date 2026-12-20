@@ -12,6 +12,7 @@ import type { Cmd, FormatTarget } from "./toolbar";
 import { SLASH, type EditorCallbacks } from "./editor-rich";
 import type { EditTarget, TextTransform } from "./context-menu";
 import { onLangChange, t as tr } from "./i18n";
+import { openTableDialog } from "./table-dialog";
 
 /** Il suggerimento del documento vuoto: un elemento il cui testo segue la lingua. */
 function placeholderText(): HTMLElement {
@@ -377,11 +378,26 @@ export class SourceEditor implements FormatTarget, EditTarget {
         const line = this.doc.lineAt(to);
         return this.dispatch({ from: line.to, insert: "\n\n---\n" }, EditorSelection.single(line.to + 6));
       }
-      case "table": {
-        const line = this.doc.lineAt(to);
-        const tpl = `\n\n| ${[1, 2, 3].map((n) => tr("table.column", { n })).join(" | ")} |\n| --- | --- | --- |\n|  |  |  |\n`;
-        return this.dispatch({ from: line.to, insert: tpl }, EditorSelection.single(line.to + 4, line.to + 13));
-      }
+      case "table":
+        return openTableDialog(
+          { rows: 3, cols: 3, header: true },
+          "insert",
+          (o) => {
+            const at = this.doc.lineAt(Math.min(to, this.doc.length)).to;
+            const cols = Array.from({ length: o.cols }, (_, i) => i + 1);
+            const row = (cells: string[]) => `| ${cells.join(" | ")} |\n`;
+            const head = row(cols.map((n) => (o.header ? tr("table.column", { n }) : " ")));
+            const body = row(cols.map(() => " ")).repeat(Math.max(1, o.header ? o.rows - 1 : o.rows));
+            const tpl = `\n\n${head}${row(cols.map(() => "---"))}${body}`;
+            // Con l'intestazione si seleziona il primo titolo; senza, il cursore va nella prima cella.
+            const sel = o.header
+              ? EditorSelection.single(at + 4, at + 4 + tr("table.column", { n: 1 }).length)
+              : EditorSelection.single(at + 2 + head.length + row(cols.map(() => "---")).length + 2);
+            this.view.focus();
+            this.dispatch({ from: at, insert: tpl }, sel);
+          },
+          () => this.focus(),
+        );
       case "codeBlock": {
         const fence = this.fenceAround();
         if (fence) {
