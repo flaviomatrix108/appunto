@@ -8,6 +8,9 @@
 
 Scrivi come in un normale editor di testo: i file restano normali `.md`, leggibili ovunque.
 
+<!-- Link diretti: aggiornare la versione (qui e in README.md) a ogni release. -->
+[**Windows**](https://github.com/flaviomatrix108/appunto/releases/download/v0.1.4/Appunto_0.1.4_x64-setup.exe) · [**macOS (chip Apple)**](https://github.com/flaviomatrix108/appunto/releases/download/v0.1.4/Appunto_0.1.4_aarch64.dmg)
+
 [**Scarica l'ultima versione**](https://github.com/flaviomatrix108/appunto/releases/latest)
 
 [English](README.md) · **Italiano**
