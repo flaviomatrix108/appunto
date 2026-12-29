@@ -76,10 +76,21 @@ export const Paragraph = BaseParagraph.extend({
 /**
  * Il lettore di elenchi numerati di Tiptap sbaglia il rientro del contenuto
  * (un sottoelenco rientrato di 4 spazi diventa annidato due volte): si usa quello
- * standard di marked, come per gli elenchi puntati.
+ * standard di marked, come per gli elenchi puntati. Anche le voci si leggono come negli
+ * elenchi puntati: il lettore di Tiptap si aspetta i token del suo tokenizer e con
+ * quelli di marked perderebbe grassetto, corsivo e link.
  */
 export const OrderedList = BaseOrderedList.extend({
   markdownTokenizer: null as never,
+  parseMarkdown(token, helpers) {
+    if (token.type !== "list" || !token.ordered) return [];
+    const start = Number(token.start ?? 1);
+    return {
+      type: "orderedList",
+      ...(start !== 1 ? { attrs: { start } } : {}),
+      content: token.items ? helpers.parseChildren(token.items) : [],
+    };
+  },
 });
 
 /**
