@@ -8,6 +8,7 @@ import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import { Placeholder } from "@tiptap/extensions";
 import { HtmlBlock, keepPlainSymbols, LocalImage, OrderedList, Paragraph } from "./markdown-fixes";
+import { Clipboard } from "./clipboard";
 import type { Cmd, FormatTarget } from "./toolbar";
 import type { EditTarget, TextTransform } from "./context-menu";
 import { onLangChange, t } from "./i18n";
@@ -46,6 +47,7 @@ export class RichEditor implements FormatTarget, EditTarget {
         Paragraph,
         OrderedList,
         HtmlBlock,
+        Clipboard,
         TaskList,
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: false } }),

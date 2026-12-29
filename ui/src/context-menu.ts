@@ -72,6 +72,16 @@ export function textToTable(text: string): string {
 
 // ------------------------------------------------------------------ appunti
 
+// Il sistema ci restituisce solo il testo degli appunti: se è quello copiato da qui,
+// lo incolliamo con la sua formattazione (es. una lista resta una lista).
+let lastCopy = { text: "", html: "" };
+const sameText = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+for (const type of ["copy", "cut"] as const) {
+  document.addEventListener(type, (e) => {
+    lastCopy = { text: e.clipboardData?.getData("text/plain") ?? "", html: e.clipboardData?.getData("text/html") ?? "" };
+  });
+}
+
 function copyOrCut(target: EditTarget, kind: "copy" | "cut") {
   target.focus();
   document.execCommand(kind);
@@ -91,6 +101,7 @@ async function paste(target: EditTarget) {
   try {
     const data = new DataTransfer();
     data.setData("text/plain", text);
+    if (lastCopy.html && sameText(text) === sameText(lastCopy.text)) data.setData("text/html", lastCopy.html);
     const ev = new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true });
     el?.dispatchEvent(ev);
     if (ev.defaultPrevented) return;
