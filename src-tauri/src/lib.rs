@@ -5,6 +5,7 @@
 //! un file; altrimenti si apre una nuova finestra.
 
 mod integration;
+mod recent;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -57,13 +58,20 @@ fn tr<'a>(en: &'a str, it: &'a str) -> &'a str {
 
 /// L'interfaccia comunica la lingua scelta: i menu nativi la seguono.
 #[tauri::command]
-fn set_language(app: AppHandle, lang: String) -> Result<(), String> {
+fn set_language(app: AppHandle, lang: String) {
     let italian = lang == "it";
-    if ITALIAN.swap(italian, Ordering::Relaxed) != italian && cfg!(target_os = "macos") {
-        let menu = build_menu(&app).map_err(|e| e.to_string())?;
-        app.set_menu(menu).map_err(|e| e.to_string())?;
+    if ITALIAN.swap(italian, Ordering::Relaxed) != italian {
+        refresh_menu(&app);
     }
-    Ok(())
+}
+
+/// Ricostruisce la barra dei menu (solo macOS): lingua o file recenti sono cambiati.
+fn refresh_menu(app: &AppHandle) {
+    if cfg!(target_os = "macos") {
+        if let Ok(menu) = build_menu(app) {
+            let _ = app.set_menu(menu);
+        }
+    }
 }
 
 #[derive(Serialize)]
@@ -184,11 +192,17 @@ fn report_document(
             set.remove(&label);
         }
     }
-    let mut docs = state.documents.lock().unwrap();
-    match path {
-        Some(p) => docs.insert(label, p),
-        None => docs.remove(&label),
+    let previous = {
+        let mut docs = state.documents.lock().unwrap();
+        match &path {
+            Some(p) => docs.insert(label, p.clone()),
+            None => docs.remove(&label),
+        }
     };
+    // Aperto o salvato con un nuovo nome: va tra i recenti.
+    if let Some(p) = path.filter(|p| previous.as_ref() != Some(p)) {
+        recent::remember(window.app_handle(), &p);
+    }
 }
 
 /// Una finestra ha annullato la chiusura: l'uscita dall'app si ferma.
@@ -305,6 +319,7 @@ fn open_in_window(app: &AppHandle, path: String) -> tauri::Result<()> {
             .map(|(l, _)| l.clone())
     };
     if let Some(w) = already.and_then(|l| app.get_webview_window(&l)) {
+        recent::remember(app, &path);
         return w.set_focus();
     }
 
@@ -366,9 +381,29 @@ fn focused_window(app: &AppHandle) -> Option<WebviewWindow> {
 
 // ---------------------------------------------------------------- menu
 
+/// Gli id delle voci "Apri recenti" sono questo prefisso più il percorso.
+const RECENT_PREFIX: &str = "recent:";
+
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item =
         |id: &str, text: &str, accel: Option<&str>| MenuItem::with_id(app, id, text, true, accel);
+
+    let recents = recent::list(app);
+    let open_recent = Submenu::new(app, tr("Open Recent", "Apri recenti"), !recents.is_empty())?;
+    for f in &recents {
+        // "&" nei menu nativi indica la scorciatoia: va raddoppiata.
+        open_recent.append(&item(
+            &format!("{RECENT_PREFIX}{}", f.path),
+            &f.label.replace('&', "&&"),
+            None,
+        )?)?;
+    }
+    open_recent.append(&PredefinedMenuItem::separator(app)?)?;
+    open_recent.append(&item(
+        "clear-recent",
+        tr("Clear Menu", "Cancella elenco"),
+        None,
+    )?)?;
 
     let file = Submenu::with_items(
         app,
@@ -377,6 +412,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &[
             &item("new", tr("New", "Nuovo"), Some("CmdOrCtrl+N"))?,
             &item("open", tr("Open…", "Apri…"), Some("CmdOrCtrl+O"))?,
+            &open_recent,
             &PredefinedMenuItem::separator(app)?,
             &item("save", tr("Save", "Salva"), Some("CmdOrCtrl+S"))?,
             &item(
@@ -501,6 +537,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(WindowState::default())
+        .manage(recent::Recent::default())
         .invoke_handler(tauri::generate_handler![
             read_file,
             write_file,
@@ -514,6 +551,9 @@ pub fn run() {
             take_pending_file,
             cancel_quit,
             set_language,
+            recent::recent_files,
+            recent::open_recent,
+            recent::clear_recent,
             integration::is_default_app,
             integration::make_default_app
         ])
@@ -528,11 +568,15 @@ pub fn run() {
         })
         .on_menu_event(|app, event| {
             let id = event.id().as_ref();
+            if let Some(path) = id.strip_prefix(RECENT_PREFIX) {
+                return recent::open(app, path);
+            }
             match id {
                 "new" => {
                     let _ = create_window(app, None);
                 }
                 "quit" => quit(app),
+                "clear-recent" => recent::clear(app),
                 _ => {
                     let id = if id == "settings-app" { "settings" } else { id };
                     if let Some(w) = focused_window(app) {
@@ -548,6 +592,7 @@ pub fn run() {
         })
         .setup(|app| {
             let handle = app.handle().clone();
+            recent::load(&handle);
             let cwd = std::env::current_dir().ok();
             // Su macOS il file aperto dal Finder può arrivare (evento `Opened`)
             // prima di qui: in quel caso la sua finestra c'è già.

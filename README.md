@@ -67,7 +67,7 @@ Once installed, you can open `.md` files with a double click.
 | Heading 1–3, text | `⌥⌘1–3`, `⌥⌘0` | `Ctrl+Alt+1–3`, `Ctrl+Alt+0` |
 | Command menu | `/` | `/` |
 
-The **File** menu (new, open, save, export) opens when you click the document name at the top.
+The **File** menu (new, open, open recent, save, export) opens when you click the document name at the top.
 
 ---
 

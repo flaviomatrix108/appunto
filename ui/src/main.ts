@@ -9,7 +9,7 @@ import { setupContextMenu } from "./context-menu";
 import { SlashMenu } from "./slash-menu";
 import { ExportDialog } from "./export-dialog";
 import { applyAppearance, getSettings, onSettingsChange, resolvedTheme, updateSettings } from "./settings";
-import { fileName, isDesktop, isMac, platform, setDocumentPath } from "./platform";
+import { fileName, isDesktop, isMac, platform, setDocumentPath, type RecentFile } from "./platform";
 import { getLang, num, onLangChange, resolveLang, setLang, t } from "./i18n";
 import { askDefaultAppOnce } from "./default-app";
 import { checkForUpdate } from "./update";
@@ -224,21 +224,41 @@ const settingsPanel = new SettingsPanel($(".settings-btn"));
 // Menu File: si apre cliccando sul nome del documento.
 const mod = isMac ? "⌘" : "Ctrl+";
 const shift = isMac ? "⇧" : "Shift+";
-const fileEntries = (): MenuEntry[] => [
+const fileEntries = (recent: RecentFile[]): MenuEntry[] => [
   { label: t("file.new"), icon: "newFile", keys: `${mod}N`, action: newDoc },
   { label: t("file.open"), icon: "folder", keys: `${mod}O`, action: openFiles },
+  ...recentEntries(recent),
   "sep",
   { label: t("file.save"), icon: "save", keys: `${mod}S`, action: () => save() },
   { label: t("file.saveAs"), icon: "save", keys: `${shift}${mod}S`, action: () => save(true) },
   "sep",
   { label: t("file.export"), icon: "export", keys: `${shift}${mod}E`, action: openExport },
 ];
-function toggleFileMenu(anchor: HTMLElement) {
+/** "Apri recenti": solo su desktop, nel browser i file non hanno un percorso da riaprire. */
+function recentEntries(recent: RecentFile[]): MenuEntry[] {
+  const d = platform.desktop;
+  if (!d) return [];
+  return [
+    {
+      label: t("file.openRecent"),
+      icon: "recent",
+      disabled: !recent.length,
+      submenu: [
+        ...recent.map((f) => ({ label: f.label, title: f.path, action: () => d.openRecent(f.path) })),
+        "sep",
+        { label: t("file.clearRecent"), action: () => d.clearRecent() },
+      ],
+    },
+  ];
+}
+
+async function toggleFileMenu(anchor: HTMLElement) {
   if (isMenuOpen() && anchor.classList.contains("active")) return closeMenu();
+  const recent = (await platform.desktop?.recentFiles().catch(() => [])) ?? [];
   settingsPanel.close();
   slash.close();
   toolbar.hide();
-  openMenu(fileEntries(), anchor);
+  openMenu(fileEntries(recent), anchor);
 }
 const titleBtn = $(".title");
 titleBtn.addEventListener("click", () => toggleFileMenu(titleBtn));

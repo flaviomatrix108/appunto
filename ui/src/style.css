@@ -414,6 +414,7 @@ kbd {
 }
 .menu-item svg { width: 16px; height: 16px; color: var(--icon); }
 .menu-item span { flex: 1; }
+.menu.submenu .menu-item > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-item:hover { background: var(--hover); }
 .menu-item.active { color: var(--accent); }
 .menu-item.active svg { color: var(--accent); }
@@ -425,13 +426,13 @@ kbd {
 .menu-icon-space { width: 16px; flex: none; }
 .menu-item .menu-check { width: 16px; flex: none; display: grid; }
 .menu-check svg { width: 15px; height: 15px; color: var(--accent); }
-.menu-chev { flex: none; display: grid; margin-right: -4px; }
+.menu-item .menu-chev { flex: none; display: grid; margin-right: -4px; }
 .menu-chev svg { width: 14px; height: 14px; color: var(--muted-strong); }
 .menu.popup { min-width: 230px; z-index: 90; }
 .menu.slash { min-width: 210px; max-height: 320px; overflow-y: auto; }
 .menu.slash .menu-item:hover { background: transparent; }
 .menu.slash .menu-item.selected { background: var(--hover); color: var(--text-strong); }
-.menu.submenu { min-width: 180px; transform: translateX(-4px); }
+.menu.submenu { min-width: 180px; max-width: 340px; transform: translateX(-4px); }
 .menu.submenu.visible { transform: none; }
 
 /* ==================================================================

@@ -22,6 +22,11 @@ export interface LoadedDocument {
   crlf: boolean;
 }
 
+export interface RecentFile {
+  path: string;
+  label: string;
+}
+
 export interface Stats {
   words: number;
   characters: number;
@@ -55,6 +60,10 @@ const desktop = {
     }),
 
   openPath: (path: string) => invoke<void>("open_path", { path }),
+  recentFiles: () => invoke<RecentFile[]>("recent_files"),
+  /** Come openPath, ma se il file non c'è più avvisa e lo toglie dall'elenco. */
+  openRecent: (path: string) => invoke<void>("open_recent", { path }),
+  clearRecent: () => invoke<void>("clear_recent"),
   newWindow: () => invoke<void>("new_window"),
   exportHtml: (path: string, markdown: string, title: string, css?: string) => invoke<void>("export_html", { path, markdown, title, css }),
   renderHtml: (markdown: string) => invoke<string>("render_html", { markdown }),

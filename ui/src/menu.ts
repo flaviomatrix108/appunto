@@ -7,6 +7,8 @@ export type MenuEntry =
   | "sep"
   | {
       label: string;
+      /** Suggerimento al passaggio del mouse. */
+      title?: string;
       icon?: IconName;
       keys?: string;
       /** Voce accesa/spenta: mostra un segno di spunta a destra. */
@@ -112,6 +114,7 @@ class PopupMenu {
       if (withIcons) row.insertAdjacentHTML("beforeend", e.icon ? icons[e.icon] : `<i class="menu-icon-space"></i>`);
       const label = document.createElement("span");
       label.textContent = e.label;
+      if (e.title) row.title = e.title;
       row.append(label);
       if (e.checked !== undefined) {
         row.setAttribute("role", "menuitemcheckbox");

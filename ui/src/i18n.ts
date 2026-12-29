@@ -21,6 +21,8 @@ const en = {
   // menu File
   "file.new": "New document",
   "file.open": "Open…",
+  "file.openRecent": "Open recent",
+  "file.clearRecent": "Clear list",
   "file.save": "Save",
   "file.saveAs": "Save as…",
   "file.export": "Export…",
@@ -162,6 +164,8 @@ const it: Record<Key, string> = {
 
   "file.new": "Nuovo documento",
   "file.open": "Apri…",
+  "file.openRecent": "Apri recenti",
+  "file.clearRecent": "Cancella elenco",
   "file.save": "Salva",
   "file.saveAs": "Salva con nome…",
   "file.export": "Esporta…",

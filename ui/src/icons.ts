@@ -49,6 +49,7 @@ export const icons = {
   close: line('<path d="M6 6l12 12M18 6 6 18"/>'),
   paragraph: line('<path d="M5 7V5h14v2M12 5v14M9.5 19h5"/>'),
   folder: line('<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/>'),
+  recent: line('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>'),
   save: line('<path d="M5.5 4H16l4 4v10.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-13A1.5 1.5 0 0 1 5.5 4Z"/><path d="M8 4v4h7V4M8 20v-6h8v6"/>'),
   tick: line('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
   tableHeader: line('<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M10 10v10"/><path d="M5.5 6.5h13v1.5h-13z" fill="currentColor"/>'),

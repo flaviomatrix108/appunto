@@ -67,7 +67,7 @@ Dopo l'installazione puoi aprire i file `.md` con un doppio clic.
 | Titolo 1–3, testo | `⌥⌘1–3`, `⌥⌘0` | `Ctrl+Alt+1–3`, `Ctrl+Alt+0` |
 | Menu dei comandi | `/` | `/` |
 
-Il menu **File** (nuovo, apri, salva, esporta) si apre facendo clic sul nome del documento in alto.
+Il menu **File** (nuovo, apri, apri recenti, salva, esporta) si apre facendo clic sul nome del documento in alto.
 
 ---
 
