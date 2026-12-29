@@ -1,29 +1,20 @@
 // Editor "testo formattato": si scrive vedendo il risultato, ma il file resta Markdown.
 
-import { Editor, mergeAttributes } from "@tiptap/core";
+import { Editor } from "@tiptap/core";
 import { TextSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
-import Image from "@tiptap/extension-image";
 import { Placeholder } from "@tiptap/extensions";
+import { HtmlBlock, keepPlainSymbols, LocalImage, OrderedList, Paragraph } from "./markdown-fixes";
 import type { Cmd, FormatTarget } from "./toolbar";
 import type { EditTarget, TextTransform } from "./context-menu";
-import { resolveImageSrc } from "./platform";
 import { onLangChange, t } from "./i18n";
 import { openTableDialog, type TableShape } from "./table-dialog";
 import { TableMenu } from "./table-menu";
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { CellSelection, isInTable, selectedRect } from "@tiptap/pm/tables";
-
-// Le immagini locali (percorsi relativi al documento) vanno tradotte in un indirizzo
-// che la finestra può caricare; nel Markdown resta il percorso originale.
-const LocalImage = Image.extend({
-  renderHTML({ HTMLAttributes }) {
-    return ["img", mergeAttributes(this.options.HTMLAttributes, HTMLAttributes, { src: resolveImageSrc(HTMLAttributes.src ?? "") })];
-  },
-});
 
 export interface EditorCallbacks {
   onChange: () => void;
@@ -48,8 +39,13 @@ export class RichEditor implements FormatTarget, EditTarget {
       extensions: [
         StarterKit.configure({
           heading: { levels: [1, 2, 3, 4, 5, 6] },
+          paragraph: false,
+          orderedList: false,
           link: { openOnClick: false, autolink: true, linkOnPaste: true, defaultProtocol: "https" },
         }),
+        Paragraph,
+        OrderedList,
+        HtmlBlock,
         TaskList,
         TaskItem.configure({ nested: true }),
         TableKit.configure({ table: { resizable: false } }),
@@ -77,6 +73,7 @@ export class RichEditor implements FormatTarget, EditTarget {
     });
     // Il testo segnaposto si rilegge al prossimo aggiornamento: ne provochiamo uno.
     onLangChange(() => this.editor.view.dispatch(this.editor.state.tr));
+    keepPlainSymbols(this.editor);
     new TableMenu(this);
   }
 
@@ -448,10 +445,10 @@ function emptyCell(type: import("@tiptap/pm/model").NodeType) {
   return type.createAndFill()!;
 }
 
-/** Toglie le righe vuote in eccesso (fuori dai blocchi di codice) e chiude con un solo a capo. */
+/** Toglie le righe vuote in eccesso (fuori dai blocchi di codice) e a inizio file, e chiude con un solo a capo. */
 export function tidyMarkdown(md: string): string {
   const parts = md.split(/(^```[\s\S]*?^```[^\n]*$)/m);
   const out = parts.map((p, i) => (i % 2 ? p : p.replace(/\n{3,}/g, "\n\n"))).join("");
-  const trimmed = out.replace(/\s+$/, "");
+  const trimmed = out.replace(/^\n+/, "").replace(/\s+$/, "");
   return trimmed ? trimmed + "\n" : "";
 }
